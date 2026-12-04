@@ -1,0 +1,255 @@
+﻿<UserControl x:Class="Fasetto.Word.TransactionDetailControl" 
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" 
+             xmlns:local="clr-namespace:Fasetto.Word" 
+             xmlns:sys="clr-namespace:System;assembly=mscorlib" 
+             d:DataContext="{d:DesignInstance Type=local:TransactionDetailViewModel}"
+             d:DesignHeight="300" d:DesignWidth="300">
+
+    <UserControl.Resources>
+        <sys:String x:Key="colName">dynamic string...</sys:String>
+
+        
+        
+        <!-- Custom Column Header Style -->
+        <Style x:Key="ColumnHeaderStyle" TargetType="{x:Type DataGridColumnHeader}">
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridColumnHeader">
+                        <Label Foreground="DarkRed" 
+                               FontWeight="ExtraBlack" 
+                               Background="BurlyWood" 
+                               FontFamily="Lato Heavy" 
+                               FontSize="20" 
+                               Content="{TemplateBinding Content}"
+                               HorizontalAlignment="Stretch" 
+                               HorizontalContentAlignment="Left"  
+                               VerticalAlignment="Center"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel>
+        <!-- SEARCH AREA (BOTTOM) -->
+        <Border DockPanel.Dock="Bottom" 
+                BorderBrush="#FFE22626" 
+                BorderThickness="2,0,2,2">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#33000000" Offset="0" />
+                    <GradientStop Color="#11A49090" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
+
+        <!-- TOP BAR / INPUT CONTROLS -->
+        <Border DockPanel.Dock="Top" 
+                BorderBrush="#FF734444" 
+                BorderThickness="2,1,2,1">
+            <StackPanel>
+                <!-- Header Title Bar -->
+                <Grid Height="40" Margin="0,5,0,5">
+                    <Button Style="{StaticResource IconGrowButton}"
+                            Width="40" Height="40"
+                            Content="{StaticResource FontAwesomeArrowLeftIcon}"
+                            FontFamily="{StaticResource FontAwesome}"
+                            Foreground="{StaticResource ForegroundDarkBrush}"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Command="{Binding CloseCommand}"/>
+
+                    <TextBlock FontSize="{StaticResource FontSizeLarge}"
+                               Foreground="{StaticResource ForegroundVeryDarkBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center">
+                        <Run FontFamily="{StaticResource FontAwesome}"
+                             Text="{StaticResource FontAwesomeProjectIcon}"                     
+                             Foreground="{StaticResource WordOrangeBrush}" />
+                        <Run Text="{Binding ControlTitle}"
+                             Foreground="{DynamicResource WordDarkBlueBrush}"
+                             FontFamily="{DynamicResource LatoBold}" 
+                             Background="{DynamicResource BackgroundVeryLightBrush}" />
+                    </TextBlock>
+                </Grid>
+
+                <!-- Input Controls Grid -->
+                <Grid Margin="5" local:TextEntryWidthMatcherProperty.Value="True">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 1. First control spans across both columns on top -->
+                    <local:DateTimeControl Grid.Row="0" Grid.ColumnSpan="2" 
+                           DataContext="{Binding TransactionDate}" 
+                           FontWeight="ExtraBlack" 
+                           Margin="0,2" />
+
+                    <!-- 2. Row 1: Description (Left) & Amount (Right) -->
+                    <local:TextEntryControl Grid.Row="1" Grid.Column="0" 
+                            DataContext="{Binding TransactionDescription}" 
+                            FontWeight="ExtraBlack" 
+                            Margin="0,2,2,2" />
+                    <local:TextEntryControl Grid.Row="1" Grid.Column="1" 
+                            DataContext="{Binding Amount}" 
+                            FontWeight="ExtraBlack" 
+                            Margin="2,2,0,2" />
+
+                    <!-- 3. Row 2: Party (Left) & Account (Right) -->
+                    <local:HierarchyItemSelectionControl Grid.Row="2" Grid.Column="0" 
+                                         DataContext="{Binding Party}" 
+                                         FontWeight="ExtraBlack" 
+                                         Margin="0,2,2,2" />
+                    <local:HierarchyItemSelectionControl Grid.Row="2" Grid.Column="1" 
+                                         DataContext="{Binding Account}" 
+                                         FontWeight="ExtraBlack" 
+                                         Margin="2,2,0,2" />
+                </Grid>
+
+                <!-- Add Classification Button -->
+                <Button x:Name="TransactionEditButton"
+                    Content="{Binding TransactionEditButtonText}"
+                    Command="{Binding TransactionEditCommand}"
+                    FontSize="{StaticResource FontSizeRegular}"
+                    HorizontalAlignment="Center"
+                    Padding="15,5"
+                    Visibility="{Binding TransactionEditButtonText, ConverterParameter=True, Converter={local:TextToVisiblityConverter}}" 
+                    Margin="0,10,0,10" d:IsHidden="True"/>
+            </StackPanel>
+        </Border>
+
+            <!-- Header Title Bar -->
+            <!-- TABLE HEADER + SCROLLABLE DATAGRID -->
+            <Grid Margin="5,0,5,5">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Header Title Bar -->
+                <Grid Grid.Row="0" Height="40" Margin="0,5,0,5">
+                    <TextBlock FontSize="{StaticResource FontSizeLarge}"
+                           Foreground="{StaticResource ForegroundVeryDarkBrush}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center">
+                    <Run Text="{Binding TableTitle}"
+                         Foreground="{DynamicResource WordDarkBlueBrush}"
+                         FontFamily="{DynamicResource LatoBold}" 
+                         Background="{DynamicResource BackgroundVeryLightBrush}" />
+                    </TextBlock>
+                </Grid>
+
+            <!-- MAIN DATAGRID -->
+            <DataGrid x:Name="TransactionDetail" 
+          Grid.Row="1"
+          ItemsSource="{Binding TransactionDetail}" 
+          SelectedItem="{Binding MSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+          AlternationCount="2"
+          HeadersVisibility="All" 
+          GridLinesVisibility="None" 
+          AutoGenerateColumns="False" 
+          SelectionMode="Single" 
+          SelectionUnit="FullRow"  
+          VerticalAlignment="Stretch" 
+          HorizontalAlignment="Center" 
+          ScrollViewer.VerticalScrollBarVisibility="Auto"
+          ScrollViewer.HorizontalScrollBarVisibility="Auto"
+          CanUserAddRows="False">
+
+                <!-- 1. Resources (for implicit cell styles, converters, etc.) -->
+                <DataGrid.Resources>
+                    <Style TargetType="DataGridCell">
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=DataGridRow}}"/>
+                            </Trigger>
+                            <!-- Keeps cell foreground synced when DataGrid is unfocused -->
+                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=DataGridRow}}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.Resources>
+
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <EventSetter Event="MouseDoubleClick" Handler="DataGridRow_MouseDoubleClick"/>
+                        <EventSetter Event="PreviewKeyDown" Handler="DataGridRow_KeyDown"/>
+                        <EventSetter Event="PreviewMouseRightButtonDown" Handler="DataGridRow_MouseRightClick"/>
+                        <Setter Property="HorizontalAlignment" Value="Left" />
+                        <Setter Property="HorizontalContentAlignment" Value="Left" />
+                        <Setter Property="Background" Value="Cyan"/>
+                        <Setter Property="Foreground" Value="Black"/>
+
+                        <Style.Triggers>
+                            <!-- 1. Alternating Row (odd rows) -->
+                            <DataTrigger Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource Self}}" Value="1">
+                                <Setter Property="Background" Value="Beige"/>
+                            </DataTrigger>
+
+                            <!-- 3. Hover & Selection (active and unfocused) -->
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="FontWeight" Value="Bold"/>
+                            </Trigger>
+
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#1E3A5F"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+
+                            <!-- Retains selection highlight when focus moves outside DataGridRow / DataGrid -->
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsSelected" Value="True"/>
+                                    <Condition Property="Selector.IsSelectionActive" Value="False"/>
+                                </MultiTrigger.Conditions>
+                                <Setter Property="Background" Value="#1E3A5F"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </MultiTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowStyle>
+
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Transaction Category" Width="220" HeaderStyle="{StaticResource ColumnHeaderStyle}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="5" TextWrapping="Wrap" Text="{Binding Path=ShortName}" FontSize="12" FontFamily="arial" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Units" Width="120" HeaderStyle="{StaticResource ColumnHeaderStyle}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="5" Text="{Binding Path=Units, ConverterCulture='en-ZA'}" FontSize="12" FontFamily="arial" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Assigned Value" Width="160" HeaderStyle="{StaticResource ColumnHeaderStyle}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="5" Text="{Binding Path=ActualAmount, StringFormat=C, ConverterCulture='en-ZA'}" FontSize="12" FontFamily="arial" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+
+    </DockPanel>
+</UserControl>

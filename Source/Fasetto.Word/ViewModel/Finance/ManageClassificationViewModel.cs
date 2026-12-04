@@ -1,0 +1,3372 @@
+﻿using Dna;
+using Fasetto.Word.Core;
+using Fasetto.Word.Core.ApiModels.Controls;
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Data;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Forms;
+using System.Windows.Input;
+using static Fasetto.Word.Core.CoreDI;
+using static Fasetto.Word.DI;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows.Threading;
+
+//using System.Windows.Forms;
+
+
+namespace Fasetto.Word
+{
+    public partial class ManageClassificationViewModel : BaseViewModel
+    {
+        #region Private Members
+
+        /// <summary>
+        /// The text to show while loading text
+        /// </summary>
+        private string mLoadingText = "...";
+
+        #endregion
+
+        #region Public Properties
+
+        /// <summary>
+        /// Field containing units added to the transaction allocation (a transaction may have one or more allocations linked)
+        /// </summary>
+        public TextEntryViewModel Units { get; set; }
+
+
+        /// <summary>
+        /// Field containing notes added to the transaction allocation (a transaction may have one or more allocations linked)
+        /// </summary>
+        public TextEntryViewModel TransactionNotes { get; set; }
+
+        /// <summary>
+        /// Field containing description of the transaction
+        /// </summary>
+        public TextEntryViewModel TransactionDescription { get; set; }
+
+        /// <summary>
+        /// Field containing actual allocation  of the total transaction to the selected cost category
+        /// </summary>
+        public TextEntryViewModel Allocation { get; set; }
+
+        /// <summary>
+        /// The Cost category to be used for the allocation
+        /// </summary>
+        public HierarchyItemSelectionViewModel Category { get; set; }
+
+        /// <summary>
+        /// The Party to be linked for the allocation
+        /// </summary>
+        public HierarchyItemSelectionViewModel Party { get; set; }
+
+
+        /// <summary>
+        /// The Project to be linked to the allocation, if required
+        /// </summary>
+        public HierarchyItemSelectionViewModel Project { get; set; }
+
+
+        /// <summary>
+        /// The Asset to be linked to the allocation, if required
+        /// </summary>
+        public HierarchyItemSelectionViewModel Asset { get; set; }
+
+        /// <summary>
+        /// The Account linked to the transaction
+        /// </summary>
+        public HierarchyItemSelectionViewModel Account { get; set; }
+
+
+        /// <summary>
+        /// Alternative Relative Account linked to the transaction (where applicable)
+        /// </summary>
+        public HierarchyItemSelectionViewModel RelatedAccount { get; set; }
+
+
+        /// <summary>
+        /// An internal party (Such as family member) to be linked for the allocation
+        /// </summary>
+        public HierarchyItemSelectionViewModel Person { get; set; }
+        public string KCategoryID { get; set; }
+
+        /// <summary>
+        /// Parent ID  of hierarchy item
+        /// </summary>
+        public string ParentCategoryID { get; set; }
+
+        /// <summary>
+        /// Parent ShortName of hierarchy item
+        /// </summary>
+        public string ParentShortName { get; set; }
+
+        /// <summary>
+        /// Calendar date from which Element is seen as active
+        /// </summary>
+        public DateTime DateAdjustment  { get; set; }
+
+        /// <summary>
+        /// Calendar date from which Element is deactivated
+        /// </summary>
+        public DateTime DateStart { get; set; }
+
+
+        /// <summary>
+        /// Calendar date from which Element is deactivated
+        /// </summary>
+        public DateTime DateEnd { get; set; }
+
+        /// <summary>
+        /// Attach the current activity to a Change object
+        /// </summary>
+        public string KChangeID { get; set; }
+
+        /// <summary>
+        /// The text for the add Node button
+        /// </summary>
+        public string AddClassificationButtonText { get; set; }
+        /// <summary>
+        /// The text for the add Node button
+        /// </summary>
+        public string AlterTemplateButtonText { get; set; }
+        /// <summary>
+        /// The text for the Edit Node button
+        /// </summary>
+        public string EditNodeButtonText { get; set; }
+        /// <summary>
+        /// The text for the Delete Node button
+        /// </summary>
+        public string DeleteNodeButtonText { get; set; }
+        /// <summary>
+        /// The text for the Copy Node button
+        /// </summary>
+        public string CopyNodeButtonText { get; set; }
+        /// <summary>
+        /// The text for the Move Node button
+        /// </summary>
+        public string MoveNodeButtonText { get; set; }
+
+        /// <summary>
+        /// The text for the control heading
+        /// </summary>
+        /// 
+        public string HeadingText { get; set; }
+
+        /// <summary>
+        /// The date of the transaction
+        /// </summary>
+        /// 
+        public string TransactionDate { get; set; }
+
+        /// <summary>
+        /// The text for the full transaction description
+        /// </summary>
+        /// 
+        public string TransactionDetail { get; set; }
+
+
+        /// <summary>
+        /// A document, including images etc, linked to the transaction
+        /// </summary>
+        public DocDataViewModel Document { get; set; }
+
+        /// <summary>
+        /// A document, including images etc, linked to the transaction
+        /// </summary>
+        public ObservableCollection<DocDataViewModel> DocumentList { get; set; } = new();
+
+
+        /// <summary>
+        /// String representation of GUID for linked document
+        /// </summary>
+        public string KDocID { get; set; }
+
+        /// <summary>
+        ///  Bool set true if template to be modified
+        /// </summary>
+        public bool IsTemplate { get; set; }
+
+        //private bool _isDateHighlighted;
+
+        //public bool IsDateHighlighted
+        //{
+        //    get => _isDateHighlighted;
+        //    set
+        //    {
+        //        if (_isDateHighlighted == value)
+        //            return;
+
+        //        _isDateHighlighted = value;
+        //        //OnPropertyChanged(nameof(IsDateHighlighted));
+        //    }
+        //}
+
+
+        public interface ISelectable
+        {
+            bool IsSelected { get; set; }
+        }
+        public bool IsDateSelected { get; set; }
+
+ 
+
+            /// <summary>
+            /// Populate parameters for retrieval of required hierarchy tree
+            /// </summary>
+            public ParameterHierarchyItemSelectApiModel HierarchyParam { get; set; }
+
+        ///// <summary>
+        /////  Image of  Doc linked to Transaction
+        ///// </summary>
+        //public byte[] DocImage { get; set; }
+
+
+        ///// <summary>
+        /////  URL of  Doc linked to Transaction
+        ///// </summary>
+        //public string DocURL { get; set; }
+
+
+        /// <summary>
+        /// API parameter model
+        /// </summary>
+        /// 
+        public ParameterBillingAdjustmentApiModel MAPI { get; set; }
+
+        /// <summary>
+        /// True to show the hierarchy retrieval command is running
+        /// </summary>
+        public bool SetHierarchyCompleted { get; set; }
+
+        /// <summary>
+        /// True to show the hierarchy retrieval command is running
+        /// </summary>
+        public bool UpdateAllocationCompleted { get; set; }
+
+        /// <summary>
+        /// Indicates if the current control is pending an update (in progress)
+        /// </summary>
+        public bool Working { get; set; }
+
+
+
+
+        /// <summary>
+        /// A flag indicating if the document retrieval command is running
+        /// </summary>
+        public bool DocumentRetrievalIsRunning { get; set; }
+
+
+
+        /// <summary>
+        /// A flag indicating if the document storage  command is running
+        /// </summary>
+        public bool DocumentStorageIsRunning { get; set; }
+
+        /// <summary>
+        /// A flag indicating if the cost category selection is complete
+        /// </summary>
+        public bool SelectCategoryCompleted { get; set; }
+
+
+        /// <summary>
+        /// A flag indicating if the party selection is complete
+        /// </summary>
+        public bool SelectPartyCompleted { get; set; }
+
+
+
+        /// <summary>
+        /// A flag indicating if the account selection is complete
+        /// </summary>
+        public bool SelectAccountCompleted { get; set; }
+
+        #region Transactional Properties
+
+        /// <summary>
+        /// Indicates if the Cost Hierarchy Search is currently being loaded
+        /// </summary>
+        public bool CostClassificationIsSaving { get; set; }
+
+        /// <summary>
+        /// Indicates if the node is being saved
+        /// </summary>
+        public bool NodeSaving { get; set; }
+
+
+        /// <summary>
+        /// Indicates if the settings details are currently being loaded
+        /// </summary>
+        public bool SettingsLoading { get; set; }
+
+        /// <summary>
+        /// Indicates if the user is currently logging out
+        /// </summary>
+        public bool LoggingOut { get; set; }
+
+        /// <summary>
+        /// A flag indicating if the task is running
+        /// </summary>
+        public bool IsRunning { get; set; }
+
+        /// <summary>
+        /// Store View Model of current popup to allow reverse navigation
+        /// </summary>
+        public object PriorPopupViewModel { get; set; }
+
+        /// <summary>
+        /// Store enum of current popup view
+        /// </summary>
+        public object PriorPopupContent{ get; set; }
+
+
+        /// <summary>
+        /// All allocations linked to the selected transaction
+        /// </summary>
+        public ObservableCollection<TransactionViewModel> Source { get; }
+        public ObservableCollection<TransactionViewModel> Mtmp { get; set; }
+        public ObservableCollection<TransactionViewModel> Mtmp1{ get; set; }
+        public TransactionResultListApiModel Mtmp2 { get; set; }
+        public int Mtmp3 {get; set; }
+        /// <summary>
+        /// The selected allocation, being processed
+        /// </summary>
+        public TransactionViewModel Selected { get; }
+
+        /// <summary>
+        /// Copy of the original selected allocation
+        /// </summary>
+        public TransactionViewModel Selected1 { get; }
+
+
+        /// <summary>
+        /// Subset of selected transaction
+        /// </summary>
+
+        public System.Collections.Generic.List<TransactionViewModel> Mmatches { get; set; }
+
+        /// <summary>
+        /// Subset of selected transaction
+        /// </summary>
+        public System.Collections.Generic.List<TransactionViewModel> Mmatches1 { get; set;}
+
+        /// <summary>
+        /// Subset of selected transaction
+        /// </summary>
+        public System.Collections.Generic.List<TransactionViewModel> Mexists { get; set; }
+
+        /// <summary>
+        /// Subset of selected transaction
+        /// </summary>
+        public System.Collections.Generic.List<TransactionViewModel> Mexists1 { get; set; }
+
+
+        /// <summary>
+        /// Subset of selected transaction
+        /// </summary>
+        public System.Collections.Generic.List<TransactionViewModel> Mexists2 { get; set; }
+
+
+
+
+        /// <summary>
+        /// Subset of selected transaction
+        /// </summary>
+        public TransactionViewModel Mcategory { get; set; }
+
+        /// <summary>
+        /// Subset of selected transaction
+        /// </summary>
+        public TransactionViewModel Mcategory1 { get; set; }
+
+        /// <summary>
+        /// Subset of selected transaction
+        /// </summary>
+        public TransactionViewModel Mexxist { get; set; }
+
+        /// <summary>
+        /// Subset of selected transaction
+        /// </summary>
+        public TransactionViewModel Mexxist1 { get; set;  }
+ 
+        /// <summary>
+        /// Subset of selected transaction
+        /// </summary>
+        public TransactionViewModel Mexxist2 { get; set; }       
+        
+        /// <summary>
+        /// The selected allocation
+        /// </summary>
+        //public TransactionDetailViewModel New1 { get; set; }
+
+        public DocDataResultListApiModel mRequest;
+
+        #endregion
+
+        #endregion
+
+        #region Public Commands
+
+
+        /// <summary>
+        /// The command to close the settings menu
+        /// </summary>
+        public ICommand CloseCommand { get; set; }
+
+        /// <summary>
+        /// The command to add a new classification and allocation to the transaction
+        /// If the allocation exceeds the 'unprocessed' balance, it will be taken from the remaining classification
+        /// </summary>
+        public ICommand AddClassificationCommand { get; set; }
+        /// <summary>
+        /// The command to edit an existing classification (and allocation) of a transaction
+        /// If the amount allocated differs from the unallocated amount and one other classification remains, the balance is allocated to that one
+        /// otherwise the balance is allocated to 'unprocessed'
+        /// </summary>
+        public ICommand AlterTemplateCommand { get; set; }
+
+         /// <summary>
+        /// The command to remove a classification from the transaction, if only one classification remains the previous allocation reverts to that classification
+        /// otherwise the amount is allocated to 'unprocessed'
+        /// </summary>
+        public ICommand DeleteClassificationCommand { get; set; }
+
+
+        /// <summary>
+        /// The command to search a new image for loading into the image window
+        /// </summary>
+        public ICommand BrowseImageCommand { get; set; }
+
+        /// <summary>
+        /// The command to focus the Add Classification button via keyboard shortcut
+        /// </summary>
+        public ICommand FocusAddClassificationCommand { get; set; }
+
+
+
+        #endregion
+
+        #region Constructor
+
+        /// <summary>
+        /// Default constructor
+        /// </summary>
+        public ManageClassificationViewModel(ObservableCollection<TransactionViewModel> source, TransactionViewModel selected)
+        {
+            // 1. Assign and validate the selected transaction first
+            Selected = selected ?? throw new ArgumentNullException(nameof(selected));
+
+            PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+            PriorPopupContent = ViewModelApplication.CurrentPopupContent;
+
+            // 2. Ensure Selected.Document exists (initialize if null)
+            if (Selected.Document?.Model == null)
+            {
+                Selected.Document = new DocDataViewModel(new DocDataModel
+                {
+                    DocURL = "\\somepath\filename.jpg",
+                    KDocID = "00000000-0000-0000-0000-000000000000",
+                    DocName = "Name of Document.",
+                    DocDescription = "Name of Document in plain language"
+                });
+            }
+            else
+            {
+                // If document already exists, update its model properties safely
+                Selected.Document.Model.DocURL = "\\somepath\filename.jpg";
+                Selected.Document.Model.KDocID = "00000000-0000-0000-0000-000000000000";
+                Selected.Document.Model.DocName = "Name of Document.";
+                Selected.Document.Model.DocDescription = "Name of Document in plain language";
+            }
+            mRequest = new DocDataResultListApiModel();
+            var mRqst = new DocDataResultApiModel(new DocDataModel
+            {
+                FFintranID = selected.Document.Model.FFintranID,
+                DocImage = selected.Document.Model.DocImage,
+                DocName = selected.Document.Model.DocName,
+                DocURL = selected.Document.Model.DocURL,
+                KDocID = selected.Document.Model.KDocID,
+                DocDescription = selected.Document.Model.DocDescription
+            });
+
+            TaskManager.RunAndForget(DocumentRetrievalAsync);
+            DocumentList = new ObservableCollection<DocDataViewModel>()
+            { Selected.Document};
+
+            TransactionNotes = new TextEntryViewModel
+            {
+                Label = "Notes linked to transaction (allocation)",
+                OriginalText = selected.Notes,
+                EditedText = selected.Notes,
+                //CommitAction = SaveFirstNameAsync
+            };
+
+            TransactionDescription = new TextEntryViewModel
+            {
+                Label = "Transaction Description",
+                OriginalText = selected.Description,
+                //CommitAction = SaveFirstNameAsync
+            };
+
+
+            // Create Node Name
+            Allocation = new TextEntryViewModel
+            {
+                Label = "Allocation",
+                OriginalText = selected.ActualAmount.ToString("C", CultureInfo.CurrentCulture),
+                //prevent editing of allocation amount if the category type is null
+                PrepareAction = PrepareAllocationAsync,
+                CommitAction = UpdateAllocationAsync,
+            };
+
+
+            // Create Node Name
+            Units = new TextEntryViewModel
+            {
+                Label = "No Of Units",
+                OriginalText = selected.Units.ToString( CultureInfo.CurrentCulture),
+                //CommitAction = SaveFirstNameAsync
+            };
+
+            Category = new HierarchyItemSelectionViewModel
+            {
+                Label = "Cost Category",
+                //EditedName = mLoadingText,
+                EditedName = "Selected Category",
+                OriginalName = selected.ShortName,
+                OriginalKid = selected.KCategoryID,
+                EditedKid = null,
+                ClientID = Selected.KClientID,
+                HierarchyID = selected.KHierarchyID,
+                //HierarchyTypeID = "64413ae7-822f-4866-9ebe-433083d699ac",
+                RootID = selected.KHierarchyID,
+                PrepareAction = SetCostCategorySelectionAsync,
+                //PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel,
+
+                //HierarchyID = ((CostHierarchyViewModel)((CostHierarchyListViewModel)((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy).MSelectedCostHierarchy).KCategoryID,
+
+                CommitAction = SelectCategoryAsync,
+                ProcessSelectionAction = ProcessSelectionActionAsync,
+            };
+            Party = new HierarchyItemSelectionViewModel
+            {
+                Label = "Transacting Party",
+                //EditedName = mLoadingText,
+                EditedName = "Selected Party",
+                OriginalKid = selected.KPartyID,
+                OriginalName = selected.KPartyName,
+                EditedKid = null,
+                ClientID = Selected.KClientID,
+                HierarchyTypeID = "ADEEBB16-F553-48F8-955F-663227A4886C",
+                PrepareAction = SetPartyHierarchySelectionAsync,
+                //HierarchyTypeID = ((CostHierarchyListViewModel)((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy).f,
+                //HierarchyID = ((CostHierarchyViewModel)((CostHierarchyListViewModel)((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy).MSelectedCostHierarchy).KCategoryID,
+                PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel,
+                CommitAction = SelectPartyAsync,
+                ProcessSelectionAction = ProcessSelectionActionAsync,
+            };
+
+
+            Account = new HierarchyItemSelectionViewModel
+            {
+                Label = "Transacting Account",
+                //EditedName = mLoadingText,
+                EditedName = "Selected Account",
+                OriginalKid = selected.KAccountID,
+                OriginalName = selected.KAccountName,
+                EditedKid = null,
+                ClientID = Selected.KClientID,
+                HierarchyTypeID = "A806FD4A-8F02-4CA0-BFCE-51A8587D9CC8",
+                PrepareAction = SetAccountHierarchySelectionAsync,
+                //HierarchyTypeID = ((CostHierarchyListViewModel)((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy).f,
+                //HierarchyID = ((CostHierarchyViewModel)((CostHierarchyListViewModel)((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy).MSelectedCostHierarchy).KCategoryID,
+                PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel,
+                CommitAction = SelectAccountAsync,
+                ProcessSelectionAction = ProcessSelectionActionAsync,
+            };
+
+
+            RelatedAccount = new HierarchyItemSelectionViewModel
+            {
+                Label = "Related Account",
+                //EditedName = mLoadingText,
+                EditedName = "Selected Account",
+                OriginalKid = selected.KRelatedAccountID,
+                OriginalName = selected.KRelatedAccountName,
+                EditedKid = null,
+                ClientID = Selected.KClientID,
+                HierarchyTypeID = "A806FD4A-8F02-4CA0-BFCE-51A8587D9CC8",
+                PrepareAction = SetAccountHierarchySelectionAsync,
+                //HierarchyTypeID = ((CostHierarchyListViewModel)((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy).f,
+                //HierarchyID = ((CostHierarchyViewModel)((CostHierarchyListViewModel)((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy).MSelectedCostHierarchy).KCategoryID,
+                PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel,
+                CommitAction = SelectRelatedAccountAsync,
+                ProcessSelectionAction = ProcessSelectionActionAsync,
+            };
+
+
+
+            Project = new HierarchyItemSelectionViewModel
+            {
+                Label = "Project",
+                //EditedName = mLoadingText,
+                EditedName = "Selected Project",
+                OriginalKid = selected.KProjectID,
+                OriginalName = selected.KProjectName,
+                EditedKid = null,
+                ClientID = Selected.KClientID,
+                HierarchyTypeID = "C77539FC-A801-46B5-9681-5902496BF83E",
+                PrepareAction = SetProjectHierarchySelectionAsync,
+                //HierarchyTypeID = ((CostHierarchyListViewModel)((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy).f,
+                //HierarchyID = ((CostHierarchyViewModel)((CostHierarchyListViewModel)((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy).MSelectedCostHierarchy).KCategoryID,
+                PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel,
+                CommitAction = SelectProjectAsync,
+                ProcessSelectionAction = ProcessSelectionActionAsync,
+            };
+
+
+
+            Asset = new HierarchyItemSelectionViewModel
+            {
+                Label = "Asset",
+                //EditedName = mLoadingText,
+                EditedName = "Selected Asset",
+                OriginalKid = selected.KAssetID,
+                OriginalName = selected.KAssetName,
+                EditedKid = null,
+                ClientID = Selected.KClientID,
+                HierarchyTypeID = "56DA3516-FF85-4A9F-A8F6-56874B4CC8E7",
+                PrepareAction = SetAssetHierarchySelectionAsync,
+                //HierarchyTypeID = ((CostHierarchyListViewModel)((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy).f,
+                //HierarchyID = ((CostHierarchyViewModel)((CostHierarchyListViewModel)((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy).MSelectedCostHierarchy).KCategoryID,
+                PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel,
+                CommitAction = SelectAsset1Async,
+                ProcessSelectionAction = ProcessSelectionActionAsync,
+            };
+
+
+            Person = new HierarchyItemSelectionViewModel
+            {
+                Label = "Linked Person",
+                //EditedName = mLoadingText,
+                EditedName = "Selected Person",
+                OriginalKid = selected.KPersonID,
+                OriginalName = selected.KPersonName,
+                EditedKid = null,
+                ClientID = Selected.KClientID,
+                HierarchyTypeID = "ADEEBB16-F553-48F8-955F-663227A4886C",
+                PrepareAction = SetPersonHierarchySelectionAsync,
+                //HierarchyTypeID = ((CostHierarchyListViewModel)((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy).f,
+                //HierarchyID = ((CostHierarchyViewModel)((CostHierarchyListViewModel)((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy).MSelectedCostHierarchy).KCategoryID,
+                PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel,
+                CommitAction = SelectPersonAsync,
+                ProcessSelectionAction = ProcessSelectionActionAsync,
+            };
+
+
+            TransactionDate = (selected.Posted_Date).ToString();
+
+
+            TransactionDetail = selected.Description;
+
+            HeadingText = "Manage classification of selected Transaction";
+
+            Document = selected.Document;
+
+
+            // Create commands
+            CloseCommand = new RelayCommand(Close);
+            AddClassificationCommand = new RelayCommand(async () => await AddClassificationAsync());
+            AlterTemplateCommand = new RelayCommand(AlterTemplate);
+            DeleteClassificationCommand = new RelayCommand(async () => await AddClassificationAsync());
+            BrowseImageCommand = new RelayCommand(BrowseImage);
+            FocusAddClassificationCommand = new RelayCommand(FocusAddClassification); 
+
+
+            // TODO: Get from localization
+            AddClassificationButtonText = "Update Transaction Classification:";
+            AlterTemplateButtonText = "Alter Classification Template:";
+            Source = source;
+
+            Selected1= new TransactionViewModel();
+            PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+        }
+        //private void TreeView_KeyBoard(object sender, KeyboardEventArgs e)
+        //{
+        //    //check to determine whether user would like to add an item to the hierarchy
+
+        //    if (Keyboard.IsKeyDown(Key.Escape))
+        //    {
+        //        Close();
+
+        //    }
+        //    e.Handled = true;
+        //}
+
+        #endregion
+
+
+
+
+
+        public async Task DocumentRetrievalAsync()
+        {
+            await RunCommandAsync(() => DocumentRetrievalIsRunning, async () =>
+            {
+
+                // Store single transient instance of client data store
+                var scopedClientDataStore = ClientDataStore;
+                //
+                //return;
+                //
+
+                // Update values from local cache
+                // Get the user token
+                //var token = (await scopedClientDataStore.GetLoginCredentialsAsync())?.Token;
+                var token = ((LoginCredentialsDataModel)ViewModelApplication.CurrentCredential).Token;
+                // Call the server and attempt to register with the provided credentials
+                // If we don't have a token (then not logged in...)
+                if (string.IsNullOrEmpty(token))
+                    // Then do nothing more
+                    return;
+                var result = await WebRequests.PostAsync<ApiResponse<DocDataResultListApiModel>>(
+                // Set URL
+                    RouteHelpers.GetAbsoluteRoute(ApiRoutes.ReturnDocument),
+                    Selected.KFinTranID,
+                    bearerToken: token);
+
+                // If the response has an error...
+                if (await result.HandleErrorIfFailedAsync("Transaction retrieval Failed"))
+                    // We are done
+                    return;
+
+                // OK successfully registered (and logged in)... 
+                //If data returned, modify data on classification view model
+
+                if (result.ServerResponse?.Response != null && result.ServerResponse.Response.Count > 0)
+                {
+                    try
+                    {
+                        System.Windows.Application.Current.Dispatcher.Invoke(() =>
+                        {
+                            DocumentList.Clear();
+                            foreach (var doc in result.ServerResponse.Response)
+                            {
+                                DocumentList.Add(new DocDataViewModel(new DocDataModel
+                                {
+                                    DocImage = doc.Model.DocImage,
+                                    DocName = doc.Model.DocName,
+                                    DocURL = doc.Model.DocURL,
+                                    KDocID = doc.Model.KDocID,
+                                    DocDescription = doc.Model.DocDescription,
+                                    FFintranID = doc.Model.FFintranID,
+                                    DateCreated = doc.Model.DateCreated,
+                                    DocCreator = doc.Model.DocCreator,
+                                }));
+                            }
+                        });
+
+                        // Set the default selected document *after* the loop (e.g., pick the first one)
+                        if (DocumentList.Count > 0)
+                        {
+                            Selected.Document = DocumentList[0];
+                            Document = DocumentList[0];
+                            var tst = ViewModelApplication.CurrentPopupViewModel;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        // Handle or log exception
+                    }
+                }
+            }).ConfigureAwait(false);
+        }
+
+
+        public async Task DocumentStorageAsync()
+        {
+            await RunCommandAsync(() => DocumentStorageIsRunning, async () =>
+            {
+
+                // Store single transient instance of client data store
+                var scopedClientDataStore = ClientDataStore;
+                //
+                //return;
+                //
+
+                // Update values from local cache
+                // Get the user token
+                //var token = (await scopedClientDataStore.GetLoginCredentialsAsync())?.Token;
+                var token = ((LoginCredentialsDataModel)ViewModelApplication.CurrentCredential).Token;
+                // Call the server and attempt to register with the provided credentials
+                // If we don't have a token (then not logged in...)
+                if (string.IsNullOrEmpty(token))
+                    // Then do nothing more
+                    return;
+                var debugJson = Newtonsoft.Json.JsonConvert.SerializeObject(mRequest);
+                System.Diagnostics.Debug.WriteLine($"CLIENT SENDING: {debugJson}");
+                var result = await WebRequests.PostAsync<ApiResponse<DocDataResultListApiModel>>(
+                // Set URL
+                    RouteHelpers.GetAbsoluteRoute(ApiRoutes.AddDocument),
+                    mRequest,
+                    bearerToken: token);
+
+                // If the response has an error...
+                if (await result.HandleErrorIfFailedAsync("Failed to add documents on web server"))
+                    // We are done
+                    return;
+
+
+                ////((TransactionTreeViewModel)ViewModelApplication.CurrentPopupViewModel).Trans_action
+
+                ;
+
+                try
+                {
+
+
+
+                }
+                catch (Exception e)
+                {
+                    throw e;
+                }
+
+
+            }).ConfigureAwait(false);
+        }
+
+        #region Command Methods
+
+
+
+        /// <summary>
+        /// Close Classification Window, passing control back to transaction detail windows
+        ///  If a transaction has been split amongst different cost categories, first navigate to the "split" level before progressing further
+        ///  var mHierarchyBillingTreeViewModel = ViewModelApplication.CurrentPopupViewModel
+        /// </summary>
+
+        public void Close()
+        {
+            ViewModelApplication.CurrentPopupViewModel = PriorPopupViewModel;
+
+            if (ViewModelApplication.CurrentPopupViewModel is TransactionDetailTreeViewModel detailVm)
+            {
+                var mKFinTranID = detailVm.TransactionDetail.FirstOrDefault()?.KFinTranID;
+                if (detailVm.PriorPopupViewModel is TransactionTreeViewModel treeVm && mKFinTranID != null)
+                {
+                    var matches = treeVm.MPersist?.Where(x => x.KFinTranID == mKFinTranID).ToList() ?? new List<TransactionViewModel>();
+                    ViewModelApplication.ControlParameter1 = null;
+
+                    if (matches.Count == 1)
+                    {
+                        ViewModelApplication.CurrentPopupViewModel = detailVm.PriorPopupViewModel;
+                        ViewModelApplication.CurrentPopupContent = PopupContent.Transaction;
+                    }
+                    else
+                    {
+                        // RESTORED: Ensures the transaction list is properly refreshed before displaying detail content
+                        var MM = detailVm.MSelected;
+                        detailVm.RefreshTransactionList(mKFinTranID, treeVm.MPersist);
+                        ViewModelApplication.CurrentPopupViewModel = detailVm;
+                        detailVm.MSelected = MM;
+                        ViewModelApplication.CurrentPopupContent = PopupContent.TransactionDetail;
+                    }
+                }
+            }
+
+            // RESTORED: Ensures popup visibility state triggers correctly
+            ViewModelApplication.PopupVisible = true;
+        }
+ 
+        public async Task<bool> UpdateAllocationAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+            return await RunCommandAsync(() => UpdateAllocationCompleted, async () =>
+            {
+                // Update the Category Classification value on the server...
+                var decAllocation = Selected.ActualAmount;
+                decimal.TryParse(Allocation.EditedText, NumberStyles.Currency, CultureInfo.CurrentCulture, out decAllocation);
+
+                //Allocation amount cannot have the sign of the value changed - it can be removed by setting equal to zero
+                if (Math.Sign(decAllocation)!= Math.Sign(Selected.ActualAmount)&&(Math.Sign(decAllocation) != 0))
+                    {
+                        System.Windows.MessageBox.Show($"The sign of the changed Allocation amount cannot differ from the sign of the previous allocation");
+                        decAllocation = decAllocation * -1;
+                    }
+                Allocation.OriginalText = decAllocation.ToString("C", CultureInfo.CurrentCulture);
+                Allocation.EditedText = decAllocation.ToString("C", CultureInfo.CurrentCulture);
+                return true;
+            });
+
+        }
+
+        public async Task<bool> PrepareAllocationAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+            return await RunCommandAsync(() => UpdateAllocationCompleted, async () =>
+            {
+                // if there is an attempt to alter the allocation amount on a null category assignment, ignore the request...
+                //if ((Category.EditedKid ?? Category.OriginalKid) == null)
+                //{
+                //    Allocation.Editing = false;
+                //    return true;
+                //}
+                //else
+                //{
+                //    //Allocation.Editing = false;
+
+                //   }
+                    return true;
+            });
+
+        }
+
+
+        public async Task<bool> SetCostCategorySelectionAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+            return await RunCommandAsync(() => SetHierarchyCompleted, async () =>
+            {
+                // Update the Category Classification value on the server...
+
+                ViewModelApplication.CurrentControlViewModel = ((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).Category;
+                ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+                ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupContent = ViewModelApplication.CurrentPopupContent;
+                //ViewModelApplication.ControlParameter1 = ((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).Category;
+                HierarchyParam = new ParameterHierarchyItemSelectApiModel
+                {
+                    Level = 100,
+                    RootID = ViewModelApplication.FCostHierarchyID,
+                    IsUnderReview = false,
+                    DateTarget = Selected.Posted_Date,
+                };
+
+                //var TypeName = (ViewModelApplication.ControlPopupCostCategory.GetType().Name) ?? "";
+                if (ViewModelApplication.ControlPopupCostCategory == null||ViewModelApplication.ControlPopupCostCategory.GetType().Name!= "HierarchyTreeViewModel")
+                {
+                    ViewModelApplication.CurrentPopupViewModel = new HierarchyTreeViewModel(HierarchyParam, true);
+                    ViewModelApplication.ControlPopupCostCategory = ViewModelApplication.CurrentPopupViewModel;
+                }
+                else
+                {
+                   ( (HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+                    ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupContent = ViewModelApplication.CurrentPopupContent;
+
+
+                    ViewModelApplication.CurrentPopupViewModel = ViewModelApplication.ControlPopupCostCategory; }
+
+                ((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).SearchText = Category.OriginalKid;
+                ((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).PerformKIdSearch();
+                //((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).SearchText = "";
+                return true;
+            });
+
+        }
+        public async Task<bool> SetPartyHierarchySelectionAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+            return await RunCommandAsync(() => SetHierarchyCompleted, async () =>
+            {
+                // Update the Party value on the server...
+
+                ViewModelApplication.CurrentControlViewModel = ((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).Party;
+                HierarchyParam = new ParameterHierarchyItemSelectApiModel
+                {
+
+                    Level = 0,
+                    ClientID = ViewModelApplication.FClientID,
+                    HierarchyTypeID = Party.HierarchyTypeID,
+                    DateTarget = Selected.Posted_Date,
+                };
+                //if (ViewModelApplication.ControlPopupParty == null)
+
+                ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+                ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupContent = ViewModelApplication.CurrentPopupContent;
+                { ViewModelApplication.CurrentPopupViewModel = new HierarchyTreeViewModel(HierarchyParam,true); }
+                //else
+                //{ ViewModelApplication.CurrentPopupViewModel = ViewModelApplication.ControlPopupParty; }
+                ((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).SearchText = Party.OriginalKid;
+                ((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).PerformKIdSearch();
+                //((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).SearchText = "";
+                //ViewModelApplication.ControlParameter1 = ((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).Party;
+                return true;
+            });
+
+        }
+
+        public async Task<bool> SetPersonHierarchySelectionAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+            return await RunCommandAsync(() => SetHierarchyCompleted, async () =>
+            {
+                // Update the Party value on the server...
+
+                ViewModelApplication.CurrentControlViewModel = ((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).Person;
+                HierarchyParam = new ParameterHierarchyItemSelectApiModel
+                {
+
+                    Level = 0,
+                    ClientID = ViewModelApplication.FClientID,
+                    HierarchyTypeID = Party.HierarchyTypeID,
+                    DateTarget = Selected.Posted_Date,
+                };
+
+                ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+                ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupContent = ViewModelApplication.CurrentPopupContent;
+                { ViewModelApplication.CurrentPopupViewModel = new HierarchyTreeViewModel(HierarchyParam,true); }
+                ((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).SearchText = Party.OriginalKid;
+                ((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).PerformKIdSearch();
+                //((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).SearchText = "";
+                //ViewModelApplication.ControlParameter1 = ((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).Party;
+                return true;
+            });
+
+        }
+        public async Task<bool> SetAccountHierarchySelectionAsync() =>
+            // Lock this command to ignore any other requests while processing
+
+            await RunCommandAsync(() => SetHierarchyCompleted, async () =>
+            {
+                // Update the Party value on the server...
+
+                ViewModelApplication.CurrentControlViewModel = ((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).Account;
+                HierarchyParam = new ParameterHierarchyItemSelectApiModel
+                {
+                    Level = 0,
+                    HierarchyTypeID = Account.HierarchyTypeID,
+                    ClientID = ViewModelApplication.FClientID,
+                    DateTarget = Selected.Posted_Date,
+                };
+
+                ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+                ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupContent = ViewModelApplication.CurrentPopupContent;
+                ViewModelApplication.CurrentPopupViewModel = new HierarchyTreeViewModel(HierarchyParam,true);
+                ((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).SearchText = Account.OriginalKid;
+                ((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).PerformKIdSearch();
+                //ViewModelApplication.ControlParameter1 = ((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).Party;
+                return true;
+            });
+
+
+        public async Task<bool> SetAssetHierarchySelectionAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+            return await RunCommandAsync(() => SetHierarchyCompleted, async () =>
+            {
+                // Update the Party value on the server...
+
+                ViewModelApplication.CurrentControlViewModel = ((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).Asset;
+                HierarchyParam = new ParameterHierarchyItemSelectApiModel
+                {
+                    Level = 0,
+                    HierarchyTypeID = Asset.HierarchyTypeID,
+                    ClientID = ViewModelApplication.FClientID,
+                    DateTarget = Selected.Posted_Date,
+                };
+                ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+                ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupContent = ViewModelApplication.CurrentPopupContent;
+                ViewModelApplication.CurrentPopupViewModel = new HierarchyTreeViewModel(HierarchyParam,true);
+                ((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).SearchText = Asset.OriginalKid;
+                ((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).PerformKIdSearch();
+                //((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).SearchText = "";
+                //ViewModelApplication.ControlParameter1 = ((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).Party;
+                return true;
+            });
+
+        }
+
+
+        public async Task<bool> SetProjectHierarchySelectionAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+            return await RunCommandAsync(() => SetHierarchyCompleted, async () =>
+            {
+                // Update the Party value on the server...
+
+                ViewModelApplication.CurrentControlViewModel = ((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).Project;
+                HierarchyParam = new ParameterHierarchyItemSelectApiModel
+                {
+                    Level = 0,
+                    HierarchyTypeID = Project.HierarchyTypeID,
+                    ClientID = ViewModelApplication.FClientID,
+                    DateTarget = Selected.Posted_Date,
+                };
+                ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+                ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupContent = ViewModelApplication.CurrentPopupContent;
+                ViewModelApplication.CurrentPopupViewModel = new HierarchyTreeViewModel(HierarchyParam,true);
+                ((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).SearchText = Project.OriginalKid;
+                ((HierarchyTreeViewModel)ViewModelApplication.CurrentPopupViewModel).PerformKIdSearch();
+                //ViewModelApplication.ControlParameter1 = ((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).Party;
+                return true;
+            });
+
+        }
+
+
+
+        /// <summary>
+        /// Initialises the Cost Hierarchy Search
+        /// </summary>
+        /// <returns>Returns true if successful, false otherwise</returns>
+        public async Task<bool> SelectCategoryAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+
+            return await RunCommandAsync(() => SelectCategoryCompleted, async () =>
+            {
+
+
+                if (Category.EditedName != "Selected Category")
+                Category.OriginalName = Category.EditedName;
+                //ViewModelApplication.ControlPopupCostCategory = ViewModelApplication.CurrentPopupViewModel;
+                if (ViewModelApplication.ControlParameter1 != null)
+                {
+                    if (ViewModelApplication.CurrentPopupContent != PopupContent.Classify)
+                    {
+                        ViewModelApplication.ControlParameter1 = null;
+                        ViewModelApplication.CurrentPopupContent = PopupContent.Classify;
+                    }
+                    ViewModelApplication.PopupVisible = true;
+                }
+                //((ManageClassificationViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy = new CostHierarchyListViewModel(Root.EditedKid)
+                //{
+                //    MSelectedCostHierarchy = new CostHierarchyViewModel()
+                //};
+                //ViewModelApplication.CurrentPopupViewModel = ((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy;
+                return true;
+            });
+        }
+
+        /// <summary>
+        /// Initialises the Cost Hierarchy Search
+        /// </summary>
+        /// <returns>Returns true if successful, false otherwise</returns>
+        public async Task<bool> SelectPartyAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+
+            return await RunCommandAsync(() => SelectPartyCompleted, async () =>
+            {
+
+                //ViewModelApplication.ControlPopupParty = ViewModelApplication.CurrentPopupViewModel;
+                if (Party.EditedName != "Selected Party" && Party.EditedKid != null)
+                {
+                    Party.OriginalName = Party.EditedName;
+                    Party.OriginalKid = Party.EditedKid;
+                }
+
+                else
+                {
+                    Party.EditedName = Party.OriginalName;
+                    Party.EditedKid = Party.OriginalKid;
+                }
+
+                ViewModelApplication.ControlPopupParty = ViewModelApplication.CurrentPopupViewModel;
+                if (ViewModelApplication.ControlParameter1 != null)
+                {
+
+                    if (ViewModelApplication.CurrentPopupContent != PopupContent.Classify)
+                    {
+                        ViewModelApplication.ControlParameter1 = null;
+                        ViewModelApplication.CurrentPopupContent = PopupContent.Classify;
+                    }
+                    ViewModelApplication.PopupVisible = true;
+                }
+
+
+                return true;
+            });
+        }
+
+
+        /// <summary>
+        /// Initialises the Cost Hierarchy Search
+        /// </summary>
+        /// <returns>Returns true if successful, false otherwise</returns>
+        public async Task<bool> SelectPersonAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+
+            return await RunCommandAsync(() => SelectPartyCompleted, async () =>
+            {
+
+                //ViewModelApplication.ControlPopupParty = ViewModelApplication.CurrentPopupViewModel;
+                if (Person.EditedName != "Selected Person")
+                    Person.OriginalName = Person.EditedName;
+                ViewModelApplication.ControlPopupParty = ViewModelApplication.CurrentPopupViewModel;
+                if (ViewModelApplication.ControlParameter1 != null)
+                {
+                    if (ViewModelApplication.CurrentPopupContent != PopupContent.Classify)
+                    {
+                        ViewModelApplication.ControlParameter1 = null;
+                        ViewModelApplication.CurrentPopupContent = PopupContent.Classify;
+                    }
+                    ViewModelApplication.PopupVisible = true;
+                }
+
+
+                return true;
+            });
+        }
+
+
+
+        public async Task<bool> SelectAccountAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+            return await RunCommandAsync(() => SelectAccountCompleted, async () =>
+            {
+            if (Account.EditedName != "Selected Account")
+            //ViewModelApplication.CurrentPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+            Account.OriginalName = Account.EditedName;
+            if (ViewModelApplication.ControlParameter1 != null)
+            {
+                    if (ViewModelApplication.CurrentPopupContent != PopupContent.Classify)
+                    {
+                        ViewModelApplication.ControlParameter1 = null;
+                        ViewModelApplication.CurrentPopupContent = PopupContent.Classify;
+                    }
+                    ViewModelApplication.PopupVisible = true;
+                }
+            //((ManageClassificationViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy = new CostHierarchyListViewModel(Root.EditedKid)
+            //{
+            //    MSelectedCostHierarchy = new CostHierarchyViewModel()
+            //};
+            //ViewModelApplication.CurrentPopupViewModel = ((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy;
+            return true;
+        });
+        }
+
+
+        public async Task<bool> SelectRelatedAccountAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+            return await RunCommandAsync(() => SelectAccountCompleted, async () =>
+            {
+                if (Account.EditedName != "Selected Account")
+                    //ViewModelApplication.CurrentPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+                    Account.OriginalName = Account.EditedName;
+                if (ViewModelApplication.ControlParameter1 != null)
+                {
+                    if (ViewModelApplication.CurrentPopupContent != PopupContent.Classify)
+                    {
+                        ViewModelApplication.ControlParameter1 = null;
+                        ViewModelApplication.CurrentPopupContent = PopupContent.Classify;
+                    }
+                    ViewModelApplication.PopupVisible = true;
+                }
+                //((ManageClassificationViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy = new CostHierarchyListViewModel(Root.EditedKid)
+                //{
+                //    MSelectedCostHierarchy = new CostHierarchyViewModel()
+                //};
+                //ViewModelApplication.CurrentPopupViewModel = ((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy;
+                return true;
+            });
+        }
+
+
+
+
+        public async Task<bool> SelectAsset1Async()
+        {
+            // Lock this command to ignore any other requests while processing
+
+            return await RunCommandAsync(() => SelectAccountCompleted, async () =>
+            {
+                if (Asset.EditedName != "Selected Asset")
+                    //ViewModelApplication.CurrentPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+                    Asset.OriginalName = Asset.EditedName;
+                if (ViewModelApplication.ControlParameter1 != null)
+                {
+                    if (ViewModelApplication.CurrentPopupContent != PopupContent.Classify)
+                    {
+                        ViewModelApplication.ControlParameter1 = null;
+                        ViewModelApplication.CurrentPopupContent = PopupContent.Classify;
+                    }
+                    ViewModelApplication.PopupVisible = true;
+                }
+                //((ManageClassificationViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy = new CostHierarchyListViewModel(Root.EditedKid)
+                //{
+                //    MSelectedCostHierarchy = new CostHierarchyViewModel()
+                //};
+                //ViewModelApplication.CurrentPopupViewModel = ((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy;
+                return true;
+            });
+        }
+
+
+
+        public async Task<bool> SelectProjectAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+            return await RunCommandAsync(() => SelectAccountCompleted, async () =>
+            {
+                if (Project.EditedName != "Selected Project")
+                    //ViewModelApplication.CurrentPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+                    Project.OriginalName = Project.EditedName;
+                if (ViewModelApplication.ControlParameter1 != null)
+                {
+                    if (ViewModelApplication.CurrentPopupContent != PopupContent.Classify)
+                    {
+                        ViewModelApplication.ControlParameter1 = null;
+                        ViewModelApplication.CurrentPopupContent = PopupContent.Classify;
+                    }
+                    ViewModelApplication.PopupVisible = true;
+                }
+                //((ManageClassificationViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy = new CostHierarchyListViewModel(Root.EditedKid)
+                //{
+                //    MSelectedCostHierarchy = new CostHierarchyViewModel()
+                //};
+                //ViewModelApplication.CurrentPopupViewModel = ((TransactionSelectionPageViewModel)ViewModelApplication.CurrentPageViewModel).CostHierarchy;
+                return true;
+            });
+        }
+
+        /// <summary>
+        /// Used tp insert a new node with the currently selected node as parent
+        /// </summary>
+
+        public async Task<bool> ProcessSelectionActionAsync()
+        {
+            // Lock this command to ignore any other requests while processing
+
+            return await RunCommandAsync(() => SelectAccountCompleted, async () =>
+            {
+
+                //if (ViewModelApplication.ControlParameter1 != null)
+               //{
+                ViewModelApplication.CurrentPopupViewModel = ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupViewModel;
+                ViewModelApplication.CurrentPopupContent = ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).PriorPopupContent; 
+                ViewModelApplication.PopupVisible = true;
+                //if (((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).OriginalKid == ((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).EditedKid)
+                    //remobe HierarchyItemselectionViewModel from stack 
+                    //((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).Editing = false;
+                //await Task.Delay(50);
+                //((HierarchyItemSelectionViewModel)ViewModelApplication.CurrentControlViewModel).Editing = true;
+
+                    // Inside your asynchronous method or command handler:
+
+
+
+                return true;
+            }).ConfigureAwait(false);
+
+        }        public void AlterTemplate()
+        {
+            //set flag to allow template update
+            IsTemplate = true;
+            //new RelayCommand(async () => await AddClassificationAsync());
+           var test = ( (TransactionDetailTreeViewModel)((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).PriorPopupViewModel).TransactionDetail.Count();
+            if (test == 1)
+            { AddClassificationAsync(); }
+            else
+            { System.Windows.MessageBox.Show($"Template change is only available before transaction splitting.... "); }
+        }
+
+
+
+
+
+        /// <summary>
+        /// Used to update the classification of a transaction component - Cost category, amount, account, etc
+        /// </summary>
+        public async Task<bool> AddClassificationAsync()
+        {
+            return await RunCommandAsync(() => Working, async () =>
+            {
+
+
+                var docs = ((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).DocumentList.Where(x => (x.Model.IsNew || x.IsRemove) && x.Model.KDocID != "00000000-0000-0000-0000-000000000000").ToList();
+                var tmp0 = ((TransactionDetailTreeViewModel)((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).PriorPopupViewModel).PriorPopupViewModel;
+                var tmp = ((ObservableCollection<TransactionViewModel>)((TransactionTreeViewModel)((TransactionDetailTreeViewModel)((ManageClassificationViewModel)ViewModelApplication.
+                CurrentPopupViewModel).PriorPopupViewModel).PriorPopupViewModel).MPersist);
+                Mtmp = ((TransactionTreeViewModel)((TransactionDetailTreeViewModel)((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).
+                PriorPopupViewModel).PriorPopupViewModel).MPersist;
+                Mtmp1 = ((TransactionDetailTreeViewModel)((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).PriorPopupViewModel).TransactionDetail;
+                Mtmp2 = ((TransactionTreeViewModel)((TransactionDetailTreeViewModel)((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).PriorPopupViewModel).
+                PriorPopupViewModel).mChange;
+                Mtmp3 = ((TransactionTreeViewModel)tmp0).Trans_actionRec;
+                var rec = Mtmp[Mtmp3];
+                rec.IsDocLinked = true;
+
+
+
+
+
+
+                var OrgActual = Selected.ActualAmount;
+
+
+                Selected1.Posted_Date = Selected.Posted_Date;
+                Selected1.Month = Selected.Month;
+                Selected1.Description = Selected.Description;
+                Selected1.TransAmount = Selected.TransAmount;
+                Selected1.ActualAmount = Selected.ActualAmount;
+                Selected1.ShortName = Selected.ShortName;
+                Selected1.KCategoryID = Selected.KCategoryID;
+                Selected1.KFinActualID = Selected.KFinActualID;
+                Selected1.KFinTranID = Selected.KFinTranID;
+                Selected1.KPartyID = Selected.KPartyID;
+                Selected1.KPartyName = Selected.KPartyName;
+                Selected1.FCatSrchID = Selected.FCatSrchID;
+                Selected1.KHierarchyID = Selected.KHierarchyID;
+                Selected1.Notes = Selected.Notes;
+                Selected1.KAccountID = Selected.KAccountID;
+                Selected1.KAccountName = Selected.KAccountName;
+                Selected1.KRelatedAccountID = Selected.KRelatedAccountID;
+                Selected1.KRelatedAccountName = Selected.KRelatedAccountName;
+                Selected1.Units = Selected.Units;
+                Selected1.KClientID = Selected.KClientID;
+                Selected1.KAssetID = Selected.KAssetID;
+                Selected1.KAssetName = Selected.KAssetName;
+                Selected1.KPersonID = Selected.KPersonID;
+                Selected1.KPersonName = Selected.KPersonName;
+                Selected1.KProjectID = Selected.KProjectID;
+                Selected1.KProjectName = Selected.KProjectName;
+
+
+                rec.Notes = Selected.Notes;
+                if (TransactionNotes.EditedText != "" && rec.KCategoryID!= "") { rec.Notes = TransactionNotes.EditedText; }
+                var IntAmnt = Selected.ActualAmount;
+                if (!(Allocation.EditedText == null || Allocation.EditedText == ""))
+                { decimal.TryParse(Allocation.EditedText, NumberStyles.Currency, CultureInfo.CurrentCulture, out IntAmnt); }
+                if (Math.Sign(IntAmnt) != Math.Sign(OrgActual) &&( Math.Sign(OrgActual)!= 0))
+                {
+                    System.Windows.MessageBox.Show($"The sign of the Allocation amount cannot differ from the sign of the previous allocation");
+                    return true;
+                }
+
+                var IntUnits = Selected.Units;
+
+                if (!(Units.EditedText == null || Units.EditedText == ""))
+                { int.TryParse(Units.EditedText, out IntUnits); }
+
+                //If transaction is being created on the fly....
+                if (Selected.KFinTranID == "00000000-0000-0000-0000-000000000001")
+
+                {
+                    if (Account.EditedKid == null)
+                    {
+                        System.Windows.MessageBox.Show($"A transaction created manually must be linked to a valid Account!");
+                        return true;
+
+                    }
+                    Mmatches = Mtmp.Where(x => x.KCategoryID == Category.OriginalKid && x.KFinTranID == Selected.KFinTranID).OrderByDescending(x => x.DateEffective).ToList();
+                    Mcategory= Mmatches.FirstOrDefault();
+                    Mmatches1 = Mtmp1.Where(x => x.KCategoryID == Category.OriginalKid && x.KFinTranID == Selected.KFinTranID).OrderByDescending(x => x.DateEffective).ToList();
+                    Mcategory1 = Mmatches1.FirstOrDefault();
+                    Selected.KFinTranID = Guid.NewGuid().ToString().ToUpper();
+                    Selected.Posted_Date = DateTime.Parse(TransactionDate);
+                    Selected.Description = TransactionDescription.EditedText;
+                    Selected.TransAmount = IntAmnt;
+                    Selected.ActualAmount = IntAmnt;
+                    Selected.ShortName = Category.EditedName ?? Selected.ShortName;
+                    Selected.KCategoryID = Category.EditedKid ?? Selected.KCategoryID;
+                    Selected.KFinActualID = Selected1.KFinActualID;
+                    Selected.DateEffective = DateTime.Now;
+                    Selected.KPartyID = Party.EditedKid ?? Selected.KPartyID;
+                    Selected.KPartyName = Party.EditedName ?? Selected.KPartyName;
+                    Selected.IsTemplate = IsTemplate;
+                    Selected.Notes = TransactionNotes.EditedText;
+                    Selected.KAccountID = Account.EditedKid ?? Selected.KAccountID;
+                    Selected.KAccountName = (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName);
+                    Selected.KProjectID = Project.EditedKid ?? Selected.KProjectID;
+                    Selected.KProjectName = (Project.EditedKid == null) ? Selected.KProjectName : (Project.EditedName ?? Selected.KProjectName);
+                    Selected.KAssetID = Asset.EditedKid ?? Selected.KAssetID;
+                    Selected.KAssetName = (Asset.EditedKid == null) ? Selected.KAssetName : (Asset.EditedName ?? Selected.KAssetName);
+                    Selected.KPersonID = Person.EditedKid ?? Selected.KPersonID;
+                    Selected.KPersonName = (Person.EditedKid == null) ? Selected.KPersonName : (Person.EditedName ?? Selected.KPersonName);
+
+                    Selected.Units = IntUnits;
+                    ((TransactionDetailTreeViewModel)((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).PriorPopupViewModel).TransactionDetail[0].KFinTranID = Selected.KFinTranID;
+
+                    Mcategory.KFinTranID = Selected.KFinTranID;
+                    Mcategory.Posted_Date = Selected.Posted_Date;
+                    Mcategory.Description = Selected.Description;
+                    Mcategory.TransAmount = Selected.TransAmount;
+                    Mcategory.ActualAmount = Selected.ActualAmount;
+                    Mcategory.ShortName = Selected.ShortName;
+                    Mcategory.KCategoryID = Selected.KCategoryID;
+                    Mcategory.KFinActualID = Selected.KFinActualID;
+                    Mcategory.DateEffective = Selected.DateEffective;
+                    Mcategory.KPartyID = Selected.KPartyID;
+                    Mcategory.KPartyName = Selected.KPartyName;
+                    Mcategory.KProjectID = Selected.KProjectID;
+                    Mcategory.KProjectName = Selected.KProjectName;
+                    Mcategory.KAssetID = Selected.KAssetID;
+                    Mcategory.KAssetName = Selected.KAssetName;
+                    Mcategory.KPersonID = Selected.KPersonID;
+                    Mcategory.KPersonName = Selected.KPersonName;
+                    Mcategory.IsTemplate = Selected.IsTemplate;
+                    Mcategory.Notes = Selected.Notes;
+                    Mcategory.KAccountID = Selected.KAccountID;
+                    Mcategory.KAccountName = Selected.KAccountName;
+                    Mcategory.Units = Selected.Units;
+
+                    Mcategory1.KFinTranID = Selected.KFinTranID;
+                    Mcategory1.Posted_Date = Selected.Posted_Date;
+                    Mcategory1.Description = Selected.Description;
+                    Mcategory1.TransAmount = Selected.TransAmount;
+                    Mcategory1.ActualAmount = Selected.ActualAmount;
+                    Mcategory1.ShortName = Selected.ShortName;
+                    Mcategory1.KCategoryID = Selected.KCategoryID;
+                    Mcategory1.KFinActualID = Selected.KFinActualID;
+                    Mcategory1.DateEffective = Selected.DateEffective;
+                    Mcategory1.KPartyID = Selected.KPartyID;
+                    Mcategory1.KPartyName = Selected.KPartyName;
+                    Mcategory1.KProjectID = Selected.KProjectID;
+                    Mcategory1.KProjectName = Selected.KProjectName;
+                    Mcategory1.KAssetID = Selected.KAssetID;
+                    Mcategory1.KAssetName = Selected.KAssetName;
+                    Mcategory1.KPersonID = Selected.KPersonID;
+                    Mcategory1.KPersonName = Selected.KPersonName;
+                    Mcategory1.IsTemplate = Selected.IsTemplate;
+                    Mcategory1.Notes = Selected.Notes;
+                    Mcategory1.KAccountID = Selected.KAccountID;
+                    Mcategory1.KAccountName = Selected.KAccountName;
+                    Mcategory1.Units = Selected.Units;
+
+
+
+                    var u = new TransactionResultApiModel
+                    {
+                        
+                        Month = Selected.Month,
+                        KFinTranID = Selected.KFinTranID,
+                        Posted_Date = Selected.Posted_Date,
+                        Description = Selected.Description,
+                        TransAmount = Selected.TransAmount,
+                        ActualAmount = Selected.ActualAmount,
+                        ShortName = Selected.ShortName,
+                        KCategoryID = Selected.KCategoryID,
+                        KFinActualID = Selected.KFinActualID,
+                        DateEffective = Selected.DateEffective,
+                        KPartyID = Selected.KPartyID,
+                        KPartyName = Selected.KPartyName,
+                        KProjectID = Selected.KProjectID,
+                        KProjectName = Selected.KProjectName,
+                        KAssetID = Selected.KAssetID,
+                        KAssetName = Selected.KAssetName,
+                        KPersonID = Selected.KPersonID,
+                        KPersonName = Selected.KPersonName,
+                        IsTemplate = Selected.IsTemplate,
+                        Notes = Selected.Notes,
+                        KAccountID = Selected.KAccountID,
+                        KClientID = Selected.KClientID,
+                        KHierarchyID = Selected.KHierarchyID,
+                        KAccountName = Selected.KAccountName,
+                        Units = Selected.Units,
+                        ChangeType = "a",
+
+
+                    };
+                    Mtmp2.Add(u);
+                    if (docs.Count > 0)
+                    {
+                        mRequest = new DocDataResultListApiModel();
+
+                        foreach (var item in docs)
+                        {
+                            var mRqst = new DocDataResultApiModel(new DocDataModel
+                            {
+                                FFintranID =item.Model.FFintranID,
+                                DocImage =item.Model.DocImage,
+                                DocName =item.Model.DocName,
+                                DocURL =item.Model.DocURL,
+                                KDocID =item.Model.KDocID,
+                                DocDescription =item.Model.DocDescription
+                            });
+                        }
+                        var docsl = mRequest.Where(x => (x.Model.IsNew || x.IsRemove) && x.Model.KDocID != "00000000-0000-0000-0000-000000000000").ToList();
+                        if (docsl.Count > 0)
+                        {
+                            Selected.IsDocLinked = true;
+                            Selected1.IsDocLinked = true;
+                            TaskManager.RunAndForget(DocumentStorageAsync);
+                        }
+                    }
+                    //return true;
+                }
+                else
+                {
+                    if (docs.Count > 0)
+                    {
+                        mRequest = new DocDataResultListApiModel();
+                        foreach (var item in docs)
+                        {
+                            var mRqst = new DocDataResultApiModel(new DocDataModel
+                            {
+                                FFintranID =item.Model.FFintranID,
+                                DocImage =item.Model.DocImage,
+                                DocName =item.Model.DocName,
+                                DocURL =item.Model.DocURL,
+                                KDocID =item.Model.KDocID,
+                                DocDescription =item.Model.DocDescription,
+                                IsNew = true
+
+                            });
+                            mRequest.Add(mRqst);
+                        }
+                        var docsl = mRequest.Where(x => (x.Model.IsNew || x.IsRemove) && x.Model.KDocID != "00000000-0000-0000-0000-000000000000").ToList();
+
+                        if (docsl.Count > 0)
+                        {
+
+                            Selected.IsDocLinked = true;
+                            Selected1.IsDocLinked = true;
+                            TaskManager.RunAndForget(DocumentStorageAsync);
+                        }
+
+
+                    }
+                    ;
+                    var TstNotes = false;
+                    //if (Math.Abs(IntAmnt) == Math.Abs(Selected.ActualAmount)) { TstEqual = true; }
+
+                    //TstAmnt  is true if absolute value of edited allocation exceeds that of the current allocation for the cost category
+                    var TstAmnt = false;
+                    if ((TransactionNotes.EditedText != null) && (Selected.Notes != "" || TransactionNotes.EditedText != Selected.Notes))
+                    {
+                        TstNotes = true;
+                        Selected.Notes = TransactionNotes.EditedText;
+                    }
+
+                    if (Math.Sign(IntAmnt) != Math.Sign(Selected.TransAmount) && IntAmnt != 0 && Math.Sign(IntAmnt) != Math.Sign(Selected.ActualAmount))
+                    {
+                        System.Windows.MessageBox.Show($"The allocation amount {Selected.ActualAmount} must be of the same sign ", $"as the transaction total {Selected.TransAmount}");
+                        return true;
+                    }
+
+                    if (Math.Abs(IntAmnt) > Math.Abs(Selected1.ActualAmount))
+
+                    { TstAmnt = true; }
+                    //{ IntAmnt = Selected.ActualAmount; }                
+
+                    if (Math.Sign(IntAmnt) != Math.Sign(Selected.TransAmount) && IntAmnt != 0 && Math.Sign(IntAmnt) != Math.Sign(Selected.ActualAmount))
+                    {
+                        System.Windows.MessageBox.Show($"The allocation amount {Selected.ActualAmount} must be of the same sign ", $"as the transaction total {Selected.TransAmount}");
+                        return true;
+                    }
+
+                    if (Math.Abs(IntAmnt) > Math.Abs(Selected1.ActualAmount))
+
+                    { TstAmnt = true; }
+
+
+                    //Check for any changes made to transaction assignment
+                    if ((Category.EditedKid ?? Selected.KCategoryID) != Selected.KCategoryID || IntAmnt != OrgActual || (Party.EditedKid ?? Party.OriginalKid) != Party.OriginalKid 
+                    || (Account.EditedKid ?? Selected.KAccountID) != Selected.KAccountID || TstNotes || Selected.Description != (TransactionDescription.EditedText ?? TransactionDescription.OriginalText) 
+                    || Selected.Posted_Date.Date != DateTime.Parse(TransactionDate).Date || IntUnits != Selected.Units || (Project.EditedKid ?? Selected.KProjectID) != Selected.KProjectID || 
+                    (Person.EditedKid ?? Selected.KPersonID) != Selected.KPersonID || (Asset.EditedKid ?? Selected.KAssetID) != Selected.KAssetID)
+                    {
+
+
+                        //rec.IsTemplate = IsTemplate;
+                        //If full amount is not allocated to cost classificaton, create an additional (null) allocation for the remainder
+                        //if null allocation already exists, add this new portion
+
+
+                        //if classificaton being used already exists for this transaction,increase previous allocation
+                        Mexists = Mtmp.Where(x => x.KCategoryID == (Category.EditedKid ?? Selected.KCategoryID) && x.KFinTranID == Selected.KFinTranID && 
+                        x.KAssetID == (Asset.EditedKid ?? Selected.KAssetID) && x.KPersonID == (Person.EditedKid ?? Selected.KPersonID) &&  x.KProjectID == (Project.EditedKid ?? Selected.KProjectID)
+                        ).OrderByDescending(x => x.DateEffective).ToList();
+                        Mexxist = Mexists.FirstOrDefault();
+                        var IsCategoryUsed = (Mexxist != null);
+                        Mexists1 = Mtmp.Where(x => x.KCategoryID == "" && x.KFinTranID == Selected.KFinTranID ).OrderByDescending(x => x.DateEffective).ToList();
+                        Mexxist1 = Mexists1.FirstOrDefault();
+                        Mexists2 = Mtmp1.Where(x => x.KCategoryID == "" && x.KFinTranID == Selected.KFinTranID).OrderByDescending(x => x.DateEffective).ToList();
+                        Mexxist2 = Mexists2.FirstOrDefault();
+                        var IsEqualiser = (Mexxist1 != null);
+
+                        Mmatches = Mtmp.Where(x => x.KCategoryID == Selected.KCategoryID && x.KFinTranID == Selected.KFinTranID &&
+                        x.KAssetID == (Selected.KAssetID) && x.KPersonID == (Selected.KPersonID) && x.KProjectID == (Selected.KProjectID)).OrderByDescending(x => x.DateEffective).ToList();
+                        Mcategory = Mmatches.FirstOrDefault();
+                        Mmatches1 = Mtmp1.Where(x => x.KCategoryID == Selected.KCategoryID && x.KFinTranID == Selected.KFinTranID &&
+                        x.KAssetID == (Selected.KAssetID) && x.KPersonID == (Selected.KPersonID) && x.KProjectID == (Selected.KProjectID)).OrderByDescending(x => x.DateEffective).ToList();
+                        Mcategory1 = Mmatches1.FirstOrDefault();
+                        //Equaliser Allocation can either be of the same sign as the transaction (remainder still available for allocation), or of different sign (where an amount of the opposite sign is required
+                        //to balance the 
+                        var IsEqualiserSignSame = Mexxist1 != null ? (Math.Sign(Mexxist1.ActualAmount) == Math.Sign(Mexxist1.TransAmount) ): true;
+                        var EqualiserValue = 0.00M;
+                        if (Mexxist1 != null)
+                        {
+                            EqualiserValue = Mexxist1.ActualAmount;
+                        }
+
+                        //look for any changes made to the transaction assignment
+                        if ((Category.EditedKid ?? Selected.KCategoryID) != Selected.KCategoryID || IntAmnt != OrgActual || (Party.EditedKid ?? Party.OriginalKid) != Party.OriginalKid
+                        || (Account.EditedKid ?? Selected.KAccountID) != Selected.KAccountID || TstNotes || Selected.Description != (TransactionDescription.EditedText ?? TransactionDescription.OriginalText)
+                        || Selected.Posted_Date.Date != DateTime.Parse(TransactionDate).Date || IntUnits != Selected.Units || (Project.EditedKid ?? Selected.KProjectID) != Selected.KProjectID ||
+                        (Person.EditedKid ?? Selected.KPersonID) != Selected.KPersonID || (Asset.EditedKid ?? Selected.KAssetID) != Selected.KAssetID)
+                        {
+                            //if ((Category.EditedKid ?? Category.OriginalKid) != Category.OriginalKid && IntAmnt != OrgActual)
+                            //{
+                                //Same category assigned as previously, but amount assigned has changed
+                                if ((Category.EditedKid ?? Selected.KCategoryID) == Selected.KCategoryID && (Project.EditedKid ?? Selected.KProjectID) == Selected.KProjectID &&
+                                (Person.EditedKid ?? Selected.KPersonID) == Selected.KPersonID && (Asset.EditedKid ?? Selected.KAssetID) == Selected.KAssetID && IntAmnt != OrgActual)
+                                    {
+                                    //New value has a greater scalar value
+                                    if (TstAmnt)
+                                    {
+
+                                        if (IsEqualiserSignSame)
+                                        //no provision already made for a transaction adjustment?
+                                        {
+                                            if ((IntAmnt - OrgActual) - EqualiserValue >= 0)
+                                            {
+                                                //reduce the scalar value of the adjustment
+                                                {
+                                                    ChangeTranAdjust(IntAmnt, OrgActual, 0);
+                                                    ExistCatUsage(IntAmnt, OrgActual, IntUnits);
+    
+                                                }
+                                            }
+                                            else
+                                            {
+                                                //either limit current allocation to amount of unallocated balance or authorise transaction adjustment for excess
+                                                var result = System.Windows.MessageBox.Show("Create adjustment entry (Y) to extend Transaction balance, limit to Transaction balance(N)", "Confirm", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                                                switch (result)
+                                                {
+                                                    case MessageBoxResult.Yes:
+
+                                                        {
+
+                                                        if (Mexxist2 == null)
+                                                        //Create new null category - existing null category being reassigned
+                                                        {
+                                                            AddTranAdjust(IntAmnt, OrgActual, 0);
+                                                        }
+                                                        else
+                                                        {
+                                                            ChangeTranAdjust(IntAmnt, OrgActual, 0);
+                                                        }
+                                                        ExistCatUsage(IntAmnt, OrgActual, IntUnits);
+                                                        }
+
+                                                        break;
+                                                    case MessageBoxResult.No:
+                                                        {
+                                                            
+                                                        }
+                                                        break;
+                                                    default:
+                                                        break;
+                                                }
+
+
+                                            }
+                                        }
+                                        else
+                                        // a transaction adjustment has already been created
+                                        {
+                                            var result = System.Windows.MessageBox.Show("Increase adjustment entry (Y) to extend Transaction balance, or ignore allocation change(N)", "Confirm", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                                            switch (result)
+                                            {
+                                                case MessageBoxResult.Yes:
+
+                                                    {
+                                                    if (Mexxist2 == null)
+                                                    //Create new null category - existing null category being reassigned
+                                                    {
+                                                        AddTranAdjust(IntAmnt, OrgActual, 0);
+                                                    }
+                                                    else
+                                                    {
+                                                        ChangeTranAdjust(IntAmnt, OrgActual, 0);
+                                                    }
+                                                    {
+                                                            Mcategory1.ActualAmount = IntAmnt;
+                                                            Mcategory1.KCategoryID = Selected.KCategoryID;
+                                                            Mcategory.ActualAmount = IntAmnt;
+                                                            Mcategory.ShortName = Selected.ShortName;
+                                                            Mcategory.KCategoryID = Selected.KCategoryID;
+                                                            Mcategory.Units = IntUnits;
+                                                            Selected1.ActualAmount = IntAmnt;
+                                                            Selected.ActualAmount = IntAmnt;
+                                                            Selected1.ShortName = Selected.ShortName;
+                                                            Selected1.KCategoryID = Selected.KCategoryID;
+                                                            Selected.Units = IntUnits;
+                                                            Selected1.KFinActualID = Mcategory.KFinActualID;
+                                                            Selected.KFinActualID = Selected1.KFinActualID;
+                                                        }
+
+
+                                                        var u = new TransactionResultApiModel
+                                                        {
+                                                            Posted_Date = DateTime.Parse(TransactionDate),
+                                                            Month = Selected1.Month,
+                                                            Description = TransactionDescription.EditedText ?? Selected.Description,
+                                                            TransAmount = Selected1.TransAmount,
+                                                            ActualAmount = Selected1.ActualAmount,
+                                                            ShortName = (Category.EditedKid == null) ? Selected.ShortName : (Category.EditedName ?? Selected.ShortName),
+                                                            KCategoryID = Category.EditedKid ?? Selected.KCategoryID,
+                                                            KFinActualID = Selected1.KFinActualID,
+                                                            KFinTranID = Selected1.KFinTranID,
+                                                            ChangeType = "c",
+                                                            DateEffective = DateTime.Now,
+                                                            KHierarchyID = Selected1.KHierarchyID,
+                                                            KClientID = Selected.KClientID,
+                                                            KPartyID = Party.EditedKid ?? Selected.KPartyID,
+                                                            KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName),
+                                                            IsTemplate = IsTemplate,
+                                                            FCatSrchID = Selected1.FCatSrchID,
+                                                            Notes = TransactionNotes.EditedText,
+                                                            KAccountID = Account.EditedKid ?? Selected.KAccountID,
+                                                            KAccountName = (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName),
+                                                            KProjectID = Project.EditedKid ?? Selected.KProjectID,
+                                                            KProjectName = (Project.EditedKid == null) ? Selected.KProjectName : (Project.EditedName ?? Selected.KProjectName),
+                                                            KAssetID = Asset.EditedKid ?? Selected.KAssetID,
+                                                            KAssetName = (Asset.EditedKid == null) ? Selected.KAssetName : (Asset.EditedName ?? Selected.KAssetName),
+                                                            KPersonID = Person.EditedKid ?? Selected.KPersonID,
+                                                            KPersonName = (Person.EditedKid == null) ? Selected.KPersonName : (Person.EditedName ?? Selected.KPersonName),
+                                                            Units = IntUnits,
+
+                                                        };
+                                                        Mtmp2.Add(u);
+
+
+                                                        //{
+                                                        //    Mexxist2.ActualAmount = Mexxist2.ActualAmount + (OrgActual - IntAmnt);
+                                                        //    Mexxist1.ActualAmount = Mexxist1.ActualAmount + (OrgActual - IntAmnt);
+                                                        //}
+                                                        //u = new TransactionResultApiModel
+                                                        //{
+                                                        //    Posted_Date = DateTime.Parse(TransactionDate),
+                                                        //    Month = Selected1.Month,
+                                                        //    Description = TransactionDescription.EditedText ?? Selected.Description,
+                                                        //    TransAmount = Selected1.TransAmount,
+                                                        //    ActualAmount = Mexxist2.ActualAmount,
+                                                        //    ShortName = "",
+                                                        //    KCategoryID = "",
+                                                        //    KFinActualID = Selected1.KFinActualID,
+                                                        //    KFinTranID = Selected1.KFinTranID,
+                                                        //    ChangeType = "c",
+                                                        //    DateEffective = DateTime.Now,
+                                                        //    KHierarchyID = Selected1.KHierarchyID,
+                                                        //    KClientID = Selected.KClientID,
+                                                        //    KPartyID = Party.EditedKid ?? Selected.KPartyID,
+                                                        //    KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName),
+                                                        //    IsTemplate = IsTemplate,
+                                                        //    FCatSrchID = Selected1.FCatSrchID,
+                                                        //    Notes = "",
+                                                        //    KAccountID = "",
+                                                        //    KAccountName = "",
+                                                        //    KProjectID = "",
+                                                        //    KProjectName = "",
+                                                        //    KAssetID = "",
+                                                        //    KAssetName = "",
+                                                        //    KPersonID = "",
+                                                        //    KPersonName = "",
+                                                        //    Units = 0,
+
+                                                        //};
+                                                        //Mtmp2.Add(u);
+                                                    }
+
+                                                    break;
+                                                case MessageBoxResult.No:
+                                                    Allocation.OriginalText = OrgActual.ToString("C", CultureInfo.CurrentCulture);
+                                                    Allocation.EditedText = OrgActual.ToString("C", CultureInfo.CurrentCulture);
+                                                    break;
+                                                default:
+                                                    break;
+                                            }
+                                        }
+                                    }
+                                    //New value has a lesser scalar value
+                                    else
+                                    {
+                                        //scalar value of assignment reduced and no existing credit adjustment
+                                        if (IsEqualiserSignSame)
+                                        {
+                                        if (Mexxist2 == null)
+                                            //Create new null category - existing null category being reassigned
+                                            {
+                                                AddTranAdjust(IntAmnt, OrgActual, 0);
+                                            }
+                                        else
+                                        {
+                                            ChangeTranAdjust(IntAmnt, OrgActual, 0);
+                                        }
+
+
+                                            PriorCatUsage(IntAmnt, OrgActual, IntUnits);
+
+                                        }
+
+                                        else
+                                        {
+
+                                        //if scalar value of allocation is less, and opposite sign transaction adjustment had already been created,change value of adjustment
+                                        ChangeTranAdjust(IntAmnt, OrgActual, 0);
+                                        ExistCatUsage(IntAmnt, OrgActual, IntUnits);
+
+
+
+                                        }
+                                    }
+                                    }
+                                else
+                                //Assignment category has changed and assignment total unchanged - Move entire original assignment to new category
+                                {
+                                //return true;
+                                    if ((Category.EditedKid ?? Category.OriginalKid) != Category.OriginalKid || (Person.EditedKid ?? Person.OriginalKid) != Person.OriginalKid ||
+                                     (Project.EditedKid ?? Project.OriginalKid) != Project.OriginalKid || (Asset.EditedKid ?? Asset.OriginalKid) != Asset.OriginalKid )
+                                    //exclude cases where category is unchanged
+                                    {
+                                        if (IntAmnt == OrgActual)
+                                        //Just change category, no further manipulation required
+                                        {
+                                        PriorCatUsage(IntAmnt, OrgActual, IntUnits);
+                                    }
+                                    else
+                                    {
+                                        {
+                                            //New value has a greater scalar value than assigned to the previous category
+                                            if (TstAmnt)
+                                            {
+
+                                                if (IsEqualiserSignSame)
+                                                //no provision already made for a transaction adjustment?
+                                                {
+
+
+                                                    //if (Category.OriginalKid == "")
+                                                    //{ 
+                                                    
+                                                    //};
+                                                    if ((IntAmnt - OrgActual) - EqualiserValue >= 0 && Category.OriginalKid != ""||(IntAmnt - OrgActual) >= 0 && Category.OriginalKid != "")
+                                                    {
+                                                        //reduce the scalar value of the adjustment
+                                                        {
+                                                            {
+                                                                Mcategory1.ActualAmount = IntAmnt;
+                                                                Mcategory1.KCategoryID = (Category.EditedKid == null) ? Selected.KCategoryID : (Category.EditedKid ?? Selected.KCategoryID);
+                                                                Mcategory1.ShortName = (Category.EditedKid == null) ? Selected.ShortName : (Category.EditedName ?? Selected.ShortName);
+                                                                Mcategory1.Units = IntUnits;
+                                                                Mcategory1.KPartyID = (Party.EditedKid == null) ? Selected.KPartyID : (Party.EditedKid ?? Selected.KPartyID);
+                                                                Mcategory1.KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName);
+                                                                Mcategory1.KAccountID = (Account.EditedKid == null) ? Selected.KAccountID : (Account.EditedKid ?? Selected.KAccountID);
+                                                                Mcategory1.KAccountName = (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName);
+                                                                Mcategory1.KProjectID = (Project.EditedKid == null) ? Selected.KProjectID : (Project.EditedKid ?? Selected.KProjectID);
+                                                                Mcategory1.KProjectName = (Project.EditedKid == null) ? Selected.KProjectName : (Project.EditedName ?? Selected.KProjectName);
+                                                                Mcategory1.KPersonID = (Person.EditedKid == null) ? Selected.KPersonID : (Person.EditedKid ?? Selected.KPersonID);
+                                                                Mcategory1.KPersonName = (Person.EditedKid == null) ? Selected.KPersonName : (Person.EditedName ?? Selected.KPersonName);
+                                                                Mcategory1.KAssetID = (Asset.EditedKid == null) ? Selected.KAssetID : (Asset.EditedKid ?? Selected.KAssetID);
+                                                                Mcategory1.KAssetName = (Asset.EditedKid == null) ? Selected.KAssetName : (Asset.EditedName ?? Selected.KAssetName);
+
+
+
+
+                                                                Mcategory.ActualAmount = IntAmnt;
+                                                                Mcategory.KCategoryID = Mcategory1.KCategoryID;
+                                                                Mcategory.ShortName = Mcategory1.ShortName;
+                                                                Mcategory.Units = IntUnits;
+                                                                Mcategory.KPartyID     = Mcategory1.KPartyID  ;
+                                                                Mcategory.KPartyName   = Mcategory1.KPartyName;
+                                                                Mcategory.KAccountID   = Mcategory1.KAccountID   ;
+                                                                Mcategory.KAccountName = Mcategory1.KAccountName ;
+                                                                Mcategory.KPersonID    = Mcategory1.KPersonID    ;
+                                                                Mcategory.KPersonName  = Mcategory1.KPersonName  ;
+                                                                Mcategory.KAssetID     = Mcategory1.KAssetID     ;
+                                                                Mcategory.KAssetName   = Mcategory1.KAssetName   ;
+                                                                Mcategory.KProjectID   = Mcategory1.KProjectID   ;
+                                                                Mcategory.KProjectName = Mcategory1.KProjectName ;
+                                                                
+
+
+
+                                                                Selected1.ActualAmount = IntAmnt;
+                                                                Selected.ActualAmount = IntAmnt;
+                                                                Selected.ShortName = Mcategory.ShortName;
+                                                                Selected.KCategoryID = Mcategory.KCategoryID;
+                                                                Selected.Units = IntUnits;
+                                                            }
+
+
+                                                            var u = new TransactionResultApiModel
+                                                            {
+                                                                Posted_Date = DateTime.Parse(TransactionDate),
+                                                                Month = Selected1.Month,
+                                                                Description = TransactionDescription.EditedText ?? Selected.Description,
+                                                                TransAmount = Selected.TransAmount,
+                                                                ActualAmount = Selected.ActualAmount,
+                                                                ShortName = Mcategory.ShortName,
+                                                                KCategoryID = Mcategory1.KCategoryID,
+                                                                KFinActualID = Selected.KFinActualID,
+                                                                KFinTranID = Selected.KFinTranID,
+                                                                ChangeType = "c",
+                                                                DateEffective = DateTime.Now,
+                                                                KHierarchyID = Selected.KHierarchyID,
+                                                                KClientID = Selected.KClientID,
+                                                                KPartyID = Mcategory.KPartyID,
+                                                                KPartyName = Mcategory.KPartyName,
+                                                                IsTemplate = IsTemplate,
+                                                                FCatSrchID = Selected.FCatSrchID,
+                                                                Notes = TransactionNotes.EditedText,
+                                                                KAccountID = Mcategory.KAccountID,
+                                                                KAccountName = Mcategory.KAccountName,
+                                                                KProjectID = Mcategory.KProjectID,
+                                                                KProjectName = Mcategory.KProjectName,
+                                                                KAssetID = Mcategory.KAssetID,
+                                                                KAssetName = Mcategory.KAssetName,
+                                                                KPersonID = Mcategory.KPersonID,
+                                                                KPersonName = Mcategory.KPersonName,
+                                                                Units = IntUnits,
+
+                                                            };
+                                                            Mtmp2.Add(u);
+
+
+                                                            {
+                                                                Mexxist2.ActualAmount = Mexxist2.ActualAmount + (OrgActual - IntAmnt);
+                                                                Mexxist1.ActualAmount = Mexxist1.ActualAmount + (OrgActual - IntAmnt);
+                                                            }
+                                                            if (Mexxist2.ActualAmount == 0)
+                                                            //Adjustment transaction no longer required
+                                                            {
+                                                                u = new TransactionResultApiModel
+                                                                {
+                                                                    Posted_Date = Selected1.Posted_Date,
+                                                                    Month = Selected1.Month,
+                                                                    Description = TransactionDescription.EditedText ?? Selected.Description,
+                                                                    TransAmount = Selected1.TransAmount,
+                                                                    ActualAmount = Selected1.ActualAmount,
+                                                                    ShortName = (Category.EditedKid == null) ? Selected.ShortName : (Category.OriginalName ?? Selected.ShortName),
+                                                                    KCategoryID = (Category.EditedKid == null) ? Selected.KCategoryID : (Category.EditedKid ?? Selected.KCategoryID),
+                                                                    KFinActualID = Selected1.KFinActualID,
+                                                                    KFinTranID = Selected1.KFinTranID,
+                                                                    ChangeType = "d",
+                                                                    DateEffective = DateTime.Now,
+                                                                    KHierarchyID = Selected1.KHierarchyID,
+                                                                    KClientID = Selected.KClientID,
+                                                                    KPartyID = Party.EditedKid ?? Selected.KPartyID,
+                                                                    KPartyName =  (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName),
+                                                                    IsTemplate = IsTemplate,
+                                                                    FCatSrchID = Selected1.FCatSrchID,
+                                                                    Notes = TransactionNotes.EditedText,
+                                                                    KAccountID = Account.EditedKid ?? Selected.KAccountID,
+                                                                    KAccountName =  (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName),
+                                                                    KAssetID = Asset.EditedKid ?? Selected.KAssetID,
+                                                                    KAssetName = (Asset.EditedKid == null) ? Selected.KAssetName : (Asset.EditedName ?? Selected.KAssetName),
+                                                                    KPersonID = Person.EditedKid ?? Selected.KPersonID,
+                                                                    KPersonName = (Person.EditedKid == null) ? Selected.KPersonName : (Person.EditedName ?? Selected.KPersonName),
+                                                                    KProjectID = Project.EditedKid ?? Selected.KProjectID,
+                                                                    KProjectName = (Project.EditedKid == null) ? Selected.KProjectName : (Project.EditedName ?? Selected.KProjectName),
+
+                                                                    Units = IntUnits,
+
+                                                                };
+                                                                Mtmp2.Add(u);
+                                                                Mtmp1.Remove(Mexxist2);
+                                                                Mtmp.Remove(Mexxist1);
+                                                            }
+                                                            else
+                                                            {
+                                                                u = new TransactionResultApiModel
+                                                                {
+                                                                    Posted_Date = DateTime.Parse(TransactionDate),
+                                                                    Month = Selected1.Month,
+                                                                    Description = TransactionDescription.EditedText ?? Selected.Description,
+                                                                    TransAmount = Selected1.TransAmount,
+                                                                    ActualAmount = Selected1.ActualAmount,
+                                                                    ShortName = (Category.EditedKid == null) ? Selected.ShortName : (Category.OriginalName ?? Selected.ShortName),
+                                                                    KCategoryID = (Category.EditedKid == null) ? Selected.KCategoryID : (Category.EditedKid ?? Selected.KCategoryID),
+                                                                    KFinActualID = Selected1.KFinActualID,
+                                                                    KFinTranID = Selected1.KFinTranID,
+                                                                    ChangeType = "c",
+                                                                    DateEffective = DateTime.Now,
+                                                                    KHierarchyID = Selected1.KHierarchyID,
+                                                                    KClientID = Selected.KClientID,
+                                                                    KPartyID = Party.EditedKid ?? Selected.KPartyID,
+                                                                    KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName),
+                                                                    IsTemplate = IsTemplate,
+                                                                    FCatSrchID = Selected1.FCatSrchID,
+                                                                    Notes = TransactionNotes.EditedText,
+                                                                    KAccountID = Account.EditedKid ?? Selected.KAccountID,
+                                                                    KAccountName = (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName),
+                                                                    KProjectID = Project.EditedKid ?? Selected.KProjectID,
+                                                                    KProjectName = (Project.EditedKid == null) ? Selected.KProjectName : (Project.EditedName ?? Selected.KProjectName),
+                                                                    KAssetID = Asset.EditedKid ?? Selected.KAssetID,
+                                                                    KAssetName = (Asset.EditedKid == null) ? Selected.KAssetName : (Asset.EditedName ?? Selected.KAssetName),
+                                                                    KPersonID = Person.EditedKid ?? Selected.KPersonID,
+                                                                    KPersonName = (Person.EditedKid == null) ? Selected.KPersonName : (Person.EditedName ?? Selected.KPersonName),
+
+                                                                   Units = IntUnits,
+
+                                                                };
+                                                                Mtmp2.Add(u);
+                                                            }
+
+                                                        }
+                                                    }
+                                                    else
+                                                    {
+                                                        //either limit current allocation to amount of unallocated balance or authorise transaction adjustment for excess
+                                                        var result = System.Windows.MessageBox.Show("Create adjustment entry (Y) to extend Transaction balance, limit to Transaction balance(N)", "Confirm", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                                                        switch (result)
+                                                        {
+                                                            case MessageBoxResult.Yes:
+
+                                                                {
+
+
+                                                                    if (Mexxist2 != null )
+                                                                    {
+                                                                        {
+                                                                            if (Category.OriginalKid == "")
+                                                                            //Create new null category - existing null category being reassigned
+                                                                            {
+                                                                                AddTranAdjust(IntAmnt, OrgActual, 0);
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                ChangeTranAdjust(IntAmnt, OrgActual, 0);
+                                                                            }
+                                                                        }
+                                                                        PriorCatUsage(IntAmnt, OrgActual, IntUnits);
+
+                                                                    }
+                                                                    else
+
+                                                                    {
+                                                                    }
+
+
+                                                                }
+                                                                break;
+                                                            case MessageBoxResult.No:
+                                                                {
+                                                                    {
+                                                                        Mcategory1.ActualAmount = IntAmnt;
+                                                                        Mcategory1.KCategoryID = Selected.KCategoryID;
+                                                                        Mcategory.ActualAmount = IntAmnt;
+                                                                        Mcategory.ShortName = Selected.ShortName;
+                                                                        Mcategory.KCategoryID = Selected.KCategoryID;
+                                                                        Mcategory.Units = IntUnits;
+                                                                        Selected1.ActualAmount = IntAmnt;
+                                                                        Selected.ActualAmount = IntAmnt;
+                                                                        Selected1.ShortName = Selected.ShortName;
+                                                                        Selected1.KCategoryID = Selected.KCategoryID;
+                                                                        Selected.Units = IntUnits;
+                                                                        Selected1.KFinActualID = Mcategory.KFinActualID;
+                                                                        Selected.KFinActualID = Selected1.KFinActualID;
+                                                                    }
+
+
+                                                                    var u = new TransactionResultApiModel
+                                                                    {
+                                                                        Posted_Date = DateTime.Parse(TransactionDate),
+                                                                        Month = Selected1.Month,
+                                                                        Description = TransactionDescription.EditedText ?? Selected.Description,
+                                                                        TransAmount = Selected1.TransAmount,
+                                                                        ActualAmount = Selected1.ActualAmount,
+                                                                        ShortName = (Category.EditedKid == null) ? Selected.ShortName : (Category.EditedName ?? Selected.ShortName),
+                                                                        KCategoryID = Category.EditedKid ?? Selected.KCategoryID,
+                                                                        KFinActualID = Selected1.KFinActualID,
+                                                                        KFinTranID = Selected1.KFinTranID,
+                                                                        ChangeType = "c",
+                                                                        DateEffective = DateTime.Now,
+                                                                        KHierarchyID = Selected1.KHierarchyID,
+                                                                        KClientID = Selected.KClientID,
+
+                                                                        KPartyID = Party.EditedKid ?? Selected.KPartyID,
+                                                                        KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName),
+                                                                        IsTemplate = IsTemplate,
+                                                                        FCatSrchID = Selected1.FCatSrchID,
+                                                                        Notes = TransactionNotes.EditedText,
+                                                                        KAccountID = Account.EditedKid ?? Selected.KAccountID,
+                                                                        KAccountName = (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName),
+                                                                        KProjectID = Project.EditedKid ?? Selected.KProjectID,
+                                                                        KProjectName = (Project.EditedKid == null) ? Selected.KProjectName : (Project.EditedName ?? Selected.KProjectName),
+                                                                        KAssetID = Asset.EditedKid ?? Selected.KAssetID,
+                                                                        KAssetName = (Asset.EditedKid == null) ? Selected.KAssetName : (Asset.EditedName ?? Selected.KAssetName),
+                                                                        KPersonID = Person.EditedKid ?? Selected.KPersonID,
+                                                                        KPersonName = (Person.EditedKid == null) ? Selected.KPersonName : (Person.EditedName ?? Selected.KPersonName),
+
+
+                                                                        Units = IntUnits,
+
+                                                                    };
+                                                                    Mtmp2.Add(u);
+
+
+                                                                    {
+                                                                        Mexxist2.ActualAmount = Mexxist2.ActualAmount + (OrgActual - IntAmnt);
+                                                                        Mexxist1.ActualAmount = Mexxist1.ActualAmount + (OrgActual - IntAmnt);
+                                                                    }
+                                                                    u = new TransactionResultApiModel
+                                                                    {
+                                                                        Posted_Date = DateTime.Parse(TransactionDate),
+                                                                        Month = Selected1.Month,
+                                                                        Description = TransactionDescription.EditedText ?? Selected.Description,
+                                                                        TransAmount = Selected1.TransAmount,
+                                                                        ActualAmount = Selected1.ActualAmount,
+                                                                        ShortName = (Category.EditedKid == null) ? Selected.ShortName : (Category.EditedName ?? Selected.ShortName),
+                                                                        KCategoryID = Category.EditedKid ?? Selected.KCategoryID,
+                                                                        KFinActualID = Selected1.KFinActualID,
+                                                                        KFinTranID = Selected1.KFinTranID,
+                                                                        ChangeType = "c",
+                                                                        DateEffective = DateTime.Now,
+                                                                        KHierarchyID = Selected1.KHierarchyID,
+                                                                        KClientID = Selected.KClientID,
+                                                                        KPartyID = Party.EditedKid ?? Selected.KPartyID,
+                                                                        KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName),
+                                                                        IsTemplate = IsTemplate,
+                                                                        FCatSrchID = Selected1.FCatSrchID,
+                                                                        Notes = TransactionNotes.EditedText,
+                                                                        KAccountID = Account.EditedKid ?? Selected.KAccountID,
+                                                                        KAccountName = (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName),
+                                                                        KProjectID = Project.EditedKid ?? Selected.KProjectID,
+                                                                        KProjectName = (Project.EditedKid == null) ? Selected.KProjectName : (Project.EditedName ?? Selected.KProjectName),
+                                                                        KAssetID = Asset.EditedKid ?? Selected.KAssetID,
+                                                                        KAssetName = (Asset.EditedKid == null) ? Selected.KAssetName : (Asset.EditedName ?? Selected.KAssetName),
+                                                                        KPersonID = Person.EditedKid ?? Selected.KPersonID,
+                                                                        KPersonName = (Person.EditedKid == null) ? Selected.KPersonName : (Person.EditedName ?? Selected.KPersonName),
+
+
+                                                                        Units = IntUnits,
+
+                                                                    };
+                                                                    Mtmp2.Add(u);
+                                                                }
+                                                                break;
+                                                            default:
+                                                                break;
+                                                        }
+
+
+                                                    }
+                                                }
+                                                else
+                                                // a transaction adjustment has already been created
+                                                {
+                                                    var result = System.Windows.MessageBox.Show("Increase adjustment entry (Y) to extend Transaction balance, or ignore allocation change(N)", "Confirm", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                                                    switch (result)
+                                                    {
+                                                        case MessageBoxResult.Yes:
+
+                                                            {
+                                                                {
+                                                                    Mcategory1.ActualAmount = IntAmnt;
+                                                                    Mcategory1.KCategoryID = Selected.KCategoryID;
+                                                                    Mcategory.ActualAmount = IntAmnt;
+                                                                    Mcategory.ShortName = Selected.ShortName;
+                                                                    Mcategory.KCategoryID = Selected.KCategoryID;
+                                                                    Mcategory.Units = IntUnits;
+
+                                                                    Selected1.ActualAmount = IntAmnt;
+                                                                    Selected.ActualAmount = IntAmnt;
+                                                                    Selected1.ShortName = Selected.ShortName;
+                                                                    Selected1.KCategoryID = Selected.KCategoryID;
+                                                                    Selected.Units = IntUnits;
+                                                                    Selected1.KFinActualID = Mcategory.KFinActualID;
+                                                                    Selected.KFinActualID = Selected1.KFinActualID;
+
+                                                                }
+
+
+                                                                var u = new TransactionResultApiModel
+                                                                {
+                                                                    Posted_Date = DateTime.Parse(TransactionDate),
+                                                                    Month = Selected1.Month,
+                                                                    Description = TransactionDescription.EditedText ?? Selected.Description,
+                                                                    TransAmount = Selected1.TransAmount,
+                                                                    ActualAmount = Selected1.ActualAmount,
+                                                                    ShortName = (Category.EditedKid == null) ? Selected.ShortName : (Category.EditedName ?? Selected.ShortName),
+                                                                    KCategoryID = Category.EditedKid ?? Selected.KCategoryID,
+                                                                    KFinActualID = Selected1.KFinActualID,
+                                                                    KFinTranID = Selected1.KFinTranID,
+                                                                    ChangeType = "c",
+                                                                    DateEffective = DateTime.Now,
+                                                                    KHierarchyID = Selected1.KHierarchyID,
+                                                                    KClientID = Selected.KClientID,
+                                                                    KPartyID = Party.EditedKid ?? Selected.KPartyID,
+                                                                    KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName),
+                                                                    IsTemplate = IsTemplate,
+                                                                    FCatSrchID = Selected1.FCatSrchID,
+                                                                    Notes = TransactionNotes.EditedText,
+                                                                    KAccountID = Account.EditedKid ?? Selected.KAccountID,
+                                                                    KAccountName = (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName),
+                                                                    KProjectID = Project.EditedKid ?? Selected.KProjectID,
+                                                                    KProjectName = (Project.EditedKid == null) ? Selected.KProjectName : (Project.EditedName ?? Selected.KProjectName),
+                                                                    KAssetID = Asset.EditedKid ?? Selected.KAssetID,
+                                                                    KAssetName = (Asset.EditedKid == null) ? Selected.KAssetName : (Asset.EditedName ?? Selected.KAssetName),
+                                                                    KPersonID = Person.EditedKid ?? Selected.KPersonID,
+                                                                    KPersonName = (Person.EditedKid == null) ? Selected.KPersonName : (Person.EditedName ?? Selected.KPersonName),
+                                                                    Units = IntUnits,
+
+                                                                };
+                                                                Mtmp2.Add(u);
+
+
+                                                                {
+                                                                    Mexxist2.ActualAmount = Mexxist2.ActualAmount + (OrgActual - IntAmnt);
+                                                                    Mexxist1.ActualAmount = Mexxist1.ActualAmount + (OrgActual - IntAmnt);
+                                                                }
+                                                                u = new TransactionResultApiModel
+                                                                {
+                                                                    Posted_Date = DateTime.Parse(TransactionDate),
+                                                                    Month = Selected1.Month,
+                                                                    Description = TransactionDescription.EditedText ?? Selected.Description,
+                                                                    TransAmount = Selected1.TransAmount,
+                                                                    ActualAmount = Mexxist2.ActualAmount,
+                                                                    ShortName = "",
+                                                                    KCategoryID = "",
+                                                                    KFinActualID = Selected1.KFinActualID,
+                                                                    KFinTranID = Selected1.KFinTranID,
+                                                                    ChangeType = "c",
+                                                                    DateEffective = DateTime.Now,
+                                                                    KHierarchyID = Selected1.KHierarchyID,
+                                                                    KClientID = Selected.KClientID,
+                                                                    KPartyID = Party.EditedKid ?? Selected.KPartyID,
+                                                                    KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName),
+                                                                    IsTemplate = IsTemplate,
+                                                                    FCatSrchID = Selected1.FCatSrchID,
+                                                                    Notes = TransactionNotes.EditedText,
+                                                                    KAccountID   =  "",
+                                                                    KAccountName =  "",
+                                                                    KProjectID   =  "",
+                                                                    KProjectName =  "",
+                                                                    KAssetID     =  "",
+                                                                    KAssetName   =  "",
+                                                                    KPersonID    =  "",
+                                                                    KPersonName  =   "",
+                                                                    Units = 0,
+
+                                                                };
+                                                                Mtmp2.Add(u);
+                                                            }
+
+                                                            break;
+                                                        case MessageBoxResult.No:
+                                                            Allocation.OriginalText = OrgActual.ToString("C", CultureInfo.CurrentCulture);
+                                                            Allocation.EditedText = OrgActual.ToString("C", CultureInfo.CurrentCulture);
+                                                            break;
+                                                        default:
+                                                            break;
+                                                    }
+                                                }
+                                            }
+
+                                            //New value has a lesser scalar value
+                                            else
+                                            {
+                                                //scalar value of assignment reduced and no existing credit adjustment
+                                                if (IsEqualiserSignSame)
+                                                {
+                                                     if (Category.OriginalKid =="")
+                                                    //allocation being made from the balance against the transaction
+                                                    {
+                                                        AddTranAdjust(IntAmnt, OrgActual, 0);
+                                                    }
+                                                    else
+                                                    { 
+                                                        if (Mexxist1 == null)
+                                                        {
+                                                            AddTranAdjust(IntAmnt, OrgActual, 0);
+                                                        }
+                                                        else
+                                                        {
+                                                            ChangeTranAdjust(IntAmnt, OrgActual, 0);
+                                                        }
+                                                    }
+                                                    PriorCatUsage(IntAmnt, OrgActual, IntUnits);
+                                                }
+                                                if (Mexxist1 != null)
+                                                //An adjustment (same sign) currently exists fo
+                                                //r the transaction
+                                                {
+
+
+
+                                                }
+
+
+                                            }
+                                        }
+
+                                    }
+                                    }
+                                else
+                                {
+                                        //Allocation amount unchanged, but other details may have been updated
+
+                                        Mcategory.ActualAmount = IntAmnt;
+                                        Mcategory.ShortName = (Category.EditedKid == null) ? Selected.ShortName : (Category.EditedName ?? Selected.ShortName);
+                                        Mcategory.KCategoryID = Category.EditedKid ?? Selected.KCategoryID;
+                                        Mcategory.Units = IntUnits;
+                                        Mcategory.KPartyID     = Party.EditedKid ?? Selected.KPartyID;
+                                        Mcategory.KPartyName   = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName);
+                                        Mcategory.Notes        = TransactionNotes.EditedText;
+                                        Mcategory.KAccountID   = Account.EditedKid ?? Selected.KAccountID;
+                                        Mcategory.KAccountName = (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName);
+                                        Mcategory.KProjectID   = Project.EditedKid ?? Selected.KProjectID;
+                                        Mcategory.KProjectName = (Project.EditedKid == null) ? Selected.KProjectName : (Project.EditedName ?? Selected.KProjectName);
+                                        Mcategory.KAssetID     = Asset.EditedKid ?? Selected.KAssetID;
+                                        Mcategory.KAssetName   = (Asset.EditedKid == null) ? Selected.KAssetName : (Asset.EditedName ?? Selected.KAssetName);
+                                        Mcategory.KPersonID    = Person.EditedKid ?? Selected.KPersonID;
+                                        Mcategory.KPersonName = (Person.EditedKid == null) ? Selected.KPersonName : (Person.EditedName ?? Selected.KPersonName);       
+                                        Mcategory1.ActualAmount = IntAmnt;
+                                        Mcategory1.ShortName = (Category.EditedKid == null) ? Category.OriginalName : (Category.EditedName ?? Category.OriginalName);
+                                        Mcategory1.KCategoryID = Category.EditedKid ?? Category.OriginalKid;
+                                        Mcategory1.Units = IntUnits;
+                                        Mcategory1.KPartyID = Mcategory1.KPartyID;
+                                        Mcategory1.KPartyName = Mcategory1.KPartyName;
+                                        Mcategory1.KAccountID = Mcategory1.KAccountID;
+                                        Mcategory1.KAccountName = Mcategory1.KAccountName;
+                                        Mcategory1.KProjectID = Mcategory1.KProjectID;
+                                        Mcategory1.KProjectName = Mcategory1.KProjectName;
+                                        Mcategory1.KAssetID = Mcategory1.KAssetID;
+                                        Mcategory1.KAssetName = Mcategory1.KAssetName;
+                                        Mcategory1.KPersonID = Mcategory1.KPersonID;
+                                        Mcategory1.KPersonName = Mcategory1.KPersonName;
+                                        Mcategory1.Notes = Mcategory1.Notes;
+
+                                   
+                                    
+                                        //Selected1.ActualAmount = IntAmnt Mtmp3;
+                                        //Selected1.ShortName = Selected.ShortName;
+                                        //Selected1.KCategoryID = Selected.KCategoryID;
+                                        //Selected.Units = IntUnits;
+
+                                        //                            }
+
+                                        var u = new TransactionResultApiModel
+                                        {
+                                            Posted_Date = Mcategory.Posted_Date,
+                                            Month = Mcategory.Month,
+                                            Description = Mcategory.Description,
+                                            TransAmount = Mcategory.TransAmount,
+                                            ActualAmount = Mcategory.ActualAmount,
+                                            ShortName = Mcategory.ShortName,
+                                            KCategoryID = Mcategory.KCategoryID,
+                                            KFinActualID = Mcategory.KFinActualID,
+                                            KFinTranID = Mcategory.KFinTranID,
+                                            DateEffective = DateTime.Now,
+                                            KHierarchyID = Mcategory.KHierarchyID,
+                                            KClientID = Mcategory.KClientID,
+                                            KPartyID = Mcategory.KPartyID,
+                                            KPartyName = Mcategory.KPartyName,
+                                            KPersonID = Mcategory.KPersonID,
+                                            KPersonName = Mcategory.KPersonName,
+                                            KAssetID = Mcategory.KAssetID,
+                                            KAssetName = Mcategory.KAssetName,
+                                            KProjectID = Mcategory.KProjectID,
+                                            KProjectName = Mcategory.KProjectName,
+                                            IsTemplate = Mcategory.IsTemplate,
+                                            FCatSrchID = Mcategory.FCatSrchID,
+                                            Notes = Mcategory.Notes,
+                                            KAccountID = Mcategory.KAccountID,
+                                            KAccountName = Mcategory.KAccountName,
+                                            Units = Mcategory.Units,
+                                            ChangeType = "c",
+                                        };
+                                        Mtmp2.Add(u);
+
+
+                                }
+
+                                }
+
+
+
+
+
+                        }
+                        //return true;
+
+
+                    }
+                    else
+                    {
+                        if ((Category.EditedKid ?? Category.OriginalKid) == "" && IntAmnt != OrgActual)
+                        { 
+                            System.Windows.MessageBox.Show($"An unassigned amount (No category selected..) cannot be adjusted directly");
+                            return true;
+                        }
+
+                            System.Windows.MessageBox.Show($"No changes detected in transaction allocation adjustment");
+                            return true;
+
+
+                    }
+
+                }
+
+
+
+                //Refresh UI for Transaction List
+                if (tmp0 is TransactionTreeViewModel parentVm)
+                {
+                    await parentVm.RefreshTransactionListAsync();
+                    ((TransactionDetailTreeViewModel)((ManageClassificationViewModel)ViewModelApplication.CurrentPopupViewModel).PriorPopupViewModel).RefreshTransactionList(Selected.KFinTranID,
+                        Mtmp); 
+                    await parentVm.PersistTransClassAsync();
+                }
+
+                Close();
+                return true;
+            });
+
+            }
+
+
+        /// <summary>
+        /// Modify null category adjustment to transaction based on current sub transaction assignment, delete if adjustment is 0
+        /// </summary>
+        /// <param name="IntAmnt"></param>
+        /// <param name="OrgActual"></param>
+        /// <param name="IntUnits"></param>
+        public void ChangeTranAdjust(decimal IntAmnt, decimal OrgActual, int IntUnits)
+        {
+            {
+                Mexxist2.ActualAmount = Mexxist2.ActualAmount + (OrgActual - IntAmnt);
+                Mexxist1.ActualAmount = Mexxist1.ActualAmount + (OrgActual - IntAmnt);
+            }
+            if (Mexxist2.ActualAmount == 0)
+            //Adjustment transaction no longer required
+            {
+                var u = new TransactionResultApiModel
+                {
+                    Posted_Date = Selected.Posted_Date,
+                    Month = Mexxist1.Month,
+                    Description = TransactionDescription.EditedText ?? Selected.Description,
+                    TransAmount = Mexxist1.TransAmount,
+                    ActualAmount = Mexxist1.ActualAmount,
+                    ShortName = (Category.EditedKid == null) ? Category.OriginalName : (Category.EditedName ?? Category.OriginalName),
+                    KCategoryID = Category.EditedKid ?? Category.OriginalKid,
+                    KFinActualID = Mexxist1.KFinActualID,
+                    KFinTranID = Mexxist1.KFinTranID,
+                    ChangeType = "d",
+                    DateEffective = DateTime.Now,
+                    KHierarchyID = Mexxist1.KHierarchyID,
+                    KClientID = Selected.KClientID,
+
+                    KPartyID = Party.EditedKid ?? Selected.KPartyID,
+                    KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName),
+                    IsTemplate = IsTemplate,
+                    FCatSrchID = Selected1.FCatSrchID,
+                    Notes = TransactionNotes.EditedText,
+                    KAccountID = Account.EditedKid ?? Selected.KAccountID,
+                    KAccountName = (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName),
+                    KProjectID = Project.EditedKid ?? Selected.KProjectID,
+                    KProjectName = (Project.EditedKid == null) ? Selected.KProjectName : (Project.EditedName ?? Selected.KProjectName),
+                    KAssetID = Asset.EditedKid ?? Selected.KAssetID,
+                    KAssetName = (Asset.EditedKid == null) ? Selected.KAssetName : (Asset.EditedName ?? Selected.KAssetName),
+                    KPersonID = Person.EditedKid ?? Selected.KPersonID,
+                    KPersonName = (Person.EditedKid == null) ? Selected.KPersonName : (Person.EditedName ?? Selected.KPersonName),
+                    Units = IntUnits,
+                };
+                Mtmp2.Add(u);
+                Mtmp1.Remove(Mexxist2);
+                Mtmp.Remove(Mexxist1);
+            }
+            else
+            {
+                var u = new TransactionResultApiModel
+                {
+                    Posted_Date = DateTime.Parse(TransactionDate),
+                    Month = Mexxist1.Month,
+                    Description = TransactionDescription.EditedText ?? Selected.Description,
+                    TransAmount =  Mexxist1.TransAmount,
+                    ActualAmount = Mexxist1.ActualAmount,
+                    ShortName = Mexxist1.ShortName,
+                    KCategoryID = Mexxist1.KCategoryID,
+                    KFinActualID =  Mexxist1.KFinActualID,
+                    KFinTranID =  Mexxist1.KFinTranID,
+                    ChangeType = "c",
+                    DateEffective = DateTime.Now,
+                    KHierarchyID =  Mexxist1.KHierarchyID,
+                    KClientID = Selected.KClientID,
+
+                    KPartyID = Party.EditedKid ?? Selected.KPartyID,
+                    KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName),
+                    IsTemplate = IsTemplate,
+                    FCatSrchID = Selected1.FCatSrchID,
+                    Notes = TransactionNotes.EditedText,
+                    KAccountID = Account.EditedKid ?? Selected.KAccountID,
+                    KAccountName = (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName),
+                    KProjectID = Project.EditedKid ,
+                    KProjectName = Project.EditedName ,
+                    KAssetID = Asset.EditedKid ,
+                    KAssetName = Asset.EditedName ,
+                    KPersonID =Person.EditedKid,
+                    KPersonName = Person.EditedName ,
+                    Units = IntUnits,
+
+
+                };
+                Mtmp2.Add(u);
+            }
+        }
+
+
+
+        /// <summary>
+        /// Add new null category adjustment to transaction if no null adjustment currently exists 
+        /// </summary>
+        /// <param name="IntAmnt"></param>
+        /// <param name="OrgActual"></param>
+        /// <param name="IntUnits"></param>
+        public void AddTranAdjust(decimal IntAmnt, decimal OrgActual, int IntUnits)
+        {
+            Selected1.ActualAmount = (OrgActual - IntAmnt);
+            Selected1.ShortName = "";
+            Selected1.KCategoryID = "";
+            Selected1.KFinActualID = Guid.NewGuid().ToString().ToUpper();
+            Selected1.Description = Selected.Description;
+            Selected1.KFinTranID = Selected.KFinTranID;
+            Selected1.KChangeID = Selected.KChangeID;
+            Selected1.Posted_Date = Selected.Posted_Date;
+            Selected1.Month = Selected.Month;
+            Selected1.TransAmount = Selected.TransAmount;
+            Selected1.Units = 0;
+            Selected1.KClientID = Selected.KClientID;
+            Selected1.KPartyID = Selected.KPartyID;
+            Selected1.KPartyName    = Selected.KPartyName;
+            Selected1.KAccountID    = Selected.KAccountID;
+            Selected1.KAccountName  =Selected.KAccountName;
+            Selected1.KPersonID     = Selected.KPersonID;
+            Selected1.KPersonName   = "";
+            Selected1.KAssetID      = "";
+            Selected1.KAssetName    = "";
+            Selected1.KProjectID    = "";
+            Selected1.KProjectName = "";
+            Selected1.DateEffective = DateTime.Now;
+
+
+            var u = new TransactionResultApiModel
+            {
+                Posted_Date = DateTime.Parse(TransactionDate),
+                Month = Selected1.Month,
+                Description = Selected1.Description,
+                TransAmount = Selected1.TransAmount,
+                ActualAmount = Selected1.ActualAmount,
+                ShortName = "",
+                KCategoryID = "",
+                KFinActualID = Selected1.KFinActualID,
+                KFinTranID = Selected1.KFinTranID,
+                ChangeType = "a",
+                DateEffective = DateTime.Now,
+                KHierarchyID = Selected1.KHierarchyID,
+                KClientID = Selected1.KClientID,
+                KPartyID = Selected1.KPartyID,
+                KPartyName   = Selected1.KPartyName,
+                KProjectID   = Selected1.KProjectID , 
+                KProjectName = Selected1.KProjectName,
+                KAssetID     = Selected1.KAssetID    ,
+                KAssetName   = Selected1.KAssetName  ,
+                KPersonID    = Selected1.KPersonID   ,
+                KPersonName  = Selected1.KPersonName ,
+                IsTemplate = IsTemplate,
+                KAccountID   = Selected1.KAccountID,
+                KAccountName = Selected1.KAccountName,
+                Units = 0,
+            };
+            Mtmp2.Add(u);
+            var v = new TransactionViewModel
+            {
+                Posted_Date = DateTime.Parse(TransactionDate),
+                Month = Selected1.Month,
+                Description = Selected1.Description,
+                TransAmount = Selected1.TransAmount,
+                ActualAmount = Selected1.ActualAmount,
+                ShortName = "",
+                KCategoryID = "",
+                KFinActualID = Selected1.KFinActualID,
+                KFinTranID = Selected1.KFinTranID,
+                DateEffective = DateTime.Now,
+                KHierarchyID = Selected1.KHierarchyID,
+                KClientID = Selected1.KClientID,
+                KPartyID = Selected1.KPartyID,
+                KPartyName = Selected1.KPartyName,
+                KProjectID = Selected1.KProjectID,
+                KProjectName = Selected1.KProjectName,
+                KAssetID = Selected1.KAssetID,
+                KAssetName = Selected1.KAssetName,
+                KPersonID = Selected1.KPersonID,
+                KPersonName = Selected1.KPersonName,
+                IsTemplate = IsTemplate,
+                KAccountID = Selected1.KAccountID,
+                KAccountName = Selected1.KAccountName,
+                Units = 0,
+            };
+            Mtmp.Add(v);
+            Mtmp1.Add(v);
+        }
+
+        /// <summary>
+        /// Check for prior usage of Category/Project/Asset  
+        /// </summary>
+        /// <param name="IntAmnt"></param>
+        /// <param name="OrgActual"></param>
+        /// <param name="IntUnits"></param>
+        public void PriorCatUsage(decimal IntAmnt, decimal OrgActual, int IntUnits)
+        {
+            var used = Mtmp.Where(x => x.KCategoryID == (Category.EditedKid ?? Category.OriginalKid) && x.KFinTranID == Selected.KFinTranID &&  (x.KPersonID?? "") == (Person.EditedKid?? "")
+            && (x.KProjectID ) == (Project.EditedKid ?? Project.OriginalKid)
+           && (x.KAssetID) == (Asset.EditedKid ?? Asset.OriginalKid) && x.KFinActualID != Selected.KFinActualID
+            ).OrderByDescending(x => x.DateEffective).ToList();
+            var usedRec = used.FirstOrDefault();
+            var used1 = Mtmp1.Where(x => x.KCategoryID == (Category.EditedKid ?? Category.OriginalKid) && x.KFinTranID == Selected.KFinTranID && (x.KPersonID ?? "") == (Person.EditedKid ?? "")
+            && (x.KProjectID) == (Project.EditedKid ?? Project.OriginalKid)
+            && (x.KAssetID) == (Asset.EditedKid ?? Asset.OriginalKid)
+            ).OrderByDescending(x => x.DateEffective).ToList();
+            var tmp4 = Project.EditedKid ?? "";
+            var usedRec1 = used1.FirstOrDefault();
+
+
+            if (usedRec == null)
+            //Check whether this Category has already being used for this transaction, if not change the category allocation on the currently selected record to the new allocaiton
+            //for the remainder
+            {
+               
+
+
+                Mcategory.ActualAmount = IntAmnt;
+                Mcategory.ShortName = (Category.EditedKid == null) ? Selected.ShortName : (Category.EditedName ?? Selected.ShortName);
+                Mcategory.KCategoryID = Category.EditedKid ?? Selected.KCategoryID;
+                Mcategory.Units = IntUnits;
+                Mcategory.KPartyID = Party.EditedKid ?? Selected.KPartyID;
+                Mcategory.KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName);
+                Mcategory.Notes = TransactionNotes.EditedText;
+                Mcategory.KAccountID = Account.EditedKid ?? Selected.KAccountID;
+                Mcategory.KAccountName = (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName);
+                Mcategory.KProjectID = Project.EditedKid ?? Selected.KProjectID;
+                Mcategory.KProjectName = (Project.EditedKid == null) ? Selected.KProjectName : (Project.EditedName ?? Selected.KProjectName);
+                Mcategory.KAssetID = Asset.EditedKid ?? Selected.KAssetID;
+                Mcategory.KAssetName = (Asset.EditedKid == null) ? Selected.KAssetName : (Asset.EditedName ?? Selected.KAssetName);
+                Mcategory.KPersonID = Person.EditedKid ?? Selected.KPersonID;
+                Mcategory.KPersonName = (Person.EditedKid == null) ? Selected.KPersonName : (Person.EditedName ?? Selected.KPersonName);
+                Mcategory.Notes = Selected.Notes;
+                Mcategory1.ActualAmount = Mcategory.ActualAmount ;
+                Mcategory1.ShortName =    Mcategory.ShortName    ;
+                Mcategory1.KCategoryID =  Mcategory.KCategoryID  ;
+                Mcategory1.Units =        Mcategory.Units        ;
+                Mcategory1.KPartyID =     Mcategory.KPartyID     ;
+                Mcategory1.KPartyName =   Mcategory.KPartyName   ;
+                Mcategory1.KAccountID =   Mcategory.KAccountID   ;
+                Mcategory1.KAccountName = Mcategory.KAccountName ;
+                Mcategory1.KProjectID = Mcategory.KProjectID;
+                Mcategory1.KProjectName = Mcategory.KProjectName;
+                Mcategory1.KAssetID = Mcategory.KAssetID;
+                Mcategory1.KAssetName = Mcategory.KAssetName;
+                Mcategory1.KPersonID = Mcategory.KPersonID;
+                Mcategory1.KPersonName = Mcategory.KPersonName;
+                Mcategory1.Notes = Mcategory.Notes;
+
+                //                            }
+
+               var u = new TransactionResultApiModel
+                {
+                    Posted_Date = Mcategory.Posted_Date,
+                    Month = Mcategory.Month,
+                    Description = Mcategory.Description,
+                    TransAmount = Mcategory.TransAmount,
+                    ActualAmount = Mcategory.ActualAmount,
+                    ShortName = Mcategory.ShortName,
+                    KCategoryID = Mcategory.KCategoryID,
+                    KFinActualID = Mcategory.KFinActualID,
+                    KFinTranID = Mcategory.KFinTranID,
+                    DateEffective = DateTime.Now,
+                    KHierarchyID = Mcategory.KHierarchyID,
+                    KClientID = Mcategory.KClientID,
+                    KPartyID = Mcategory.KPartyID,
+                    KPartyName = Mcategory.KPartyName,
+                    KPersonID = Mcategory.KPersonID,
+                    KPersonName = Mcategory.KPersonName,
+                    KAssetID = Mcategory.KAssetID,
+                    KAssetName = Mcategory.KAssetName,
+                    KProjectID = Mcategory.KProjectID,
+                    KProjectName = Mcategory.KProjectName,
+                    IsTemplate = Mcategory.IsTemplate,
+                    FCatSrchID = Mcategory.FCatSrchID,
+                    Notes = Mcategory.Notes,
+                    KAccountID = Mcategory.KAccountID,
+                    KAccountName = Mcategory.KAccountName,
+                    Units = Mcategory.Units,
+                    ChangeType = "c",
+                };
+                Mtmp2.Add(u);
+            }
+            else
+            {
+
+                Mtmp = Mtmp;
+                Mtmp1 = Mtmp1;
+                Selected1.KCategoryID = "testing 1";
+                Selected1.ActualAmount = usedRec.ActualAmount + IntAmnt;
+                Selected1.ShortName = usedRec.ShortName;
+                Selected1.KCategoryID = usedRec.KCategoryID;
+                Selected1.KFinActualID = usedRec.KFinActualID;
+                Selected1.Description = usedRec.Description;
+                Selected1.KFinTranID = usedRec.KFinTranID;
+                Selected1.KChangeID = usedRec.KChangeID;
+                Selected1.Posted_Date = usedRec.Posted_Date;
+                Selected1.Month = usedRec.Month;
+                Selected1.TransAmount = usedRec.TransAmount;
+                Selected1.FCatSrchID = usedRec.FCatSrchID;
+                Selected1.Units = usedRec.Units + IntUnits;
+                usedRec.ActualAmount = Selected1.ActualAmount;
+                usedRec.Units = Selected1.Units;
+                usedRec.Notes = usedRec.Notes + " / " + Selected.Notes;
+                usedRec1.ActualAmount =  usedRec.ActualAmount;
+                usedRec1.Units = usedRec.Units;
+                usedRec1.Notes = usedRec.Notes;
+
+                var u = new TransactionResultApiModel
+                {
+                    Posted_Date = DateTime.Parse(TransactionDate),
+                    Month = Selected1.Month,
+                    Description = Selected1.Description,
+                    TransAmount = Selected1.TransAmount,
+                    ActualAmount = Selected1.ActualAmount,
+                    ShortName = Selected1.ShortName,
+                    KCategoryID = Selected1.KCategoryID,
+                    KFinActualID = Selected1.KFinActualID,
+                    KFinTranID = Selected1.KFinTranID,
+                    ChangeType = "c",
+                    DateEffective = DateTime.Now,
+                    KHierarchyID = Selected1.KHierarchyID,
+                    KClientID = Selected.KClientID,
+                    KPartyID = Party.EditedKid ?? Selected.KPartyID,
+                    KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName),
+                    IsTemplate = IsTemplate,
+                    FCatSrchID = Selected1.FCatSrchID,
+                    Notes = TransactionNotes.EditedText,
+                    KAccountID = Account.EditedKid ?? Selected.KAccountID,
+                    KAccountName = (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName),
+                    KProjectID = Project.EditedKid ?? Selected.KProjectID,
+                    KProjectName = (Project.EditedKid == null) ? Selected.KProjectName : (Project.EditedName ?? Selected.KProjectName),
+                    KAssetID = Asset.EditedKid ?? Selected.KAssetID,
+                    KAssetName = (Asset.EditedKid == null) ? Selected.KAssetName : (Asset.EditedName ?? Selected.KAssetName),
+                    KPersonID = Person.EditedKid ?? Selected.KPersonID,
+                    KPersonName = (Person.EditedKid == null) ? Selected.KPersonName : (Person.EditedName ?? Selected.KPersonName),
+                    Units = Selected1.Units,
+                };
+                Mtmp2.Add(u);
+
+                //Selected.ShortName = u.ShortName;
+                //Selected.KCategoryID = u.KCategoryID;
+                //Selected.ActualAmount = u.ActualAmount;
+                //Selected.KPartyName = u.KPartyName;
+                //Selected.KPartyID = u.KPartyID;
+                //Selected.Units = IntUnits;
+                //Mcategory.ShortName = u.ShortName;
+                //Mcategory.KCategoryID = u.KCategoryID;
+                //Mcategory.ActualAmount = u.ActualAmount;
+                //Mcategory.KPartyName = u.KPartyName;
+                //Mcategory.KPartyID = u.KPartyID;
+                //Mcategory.Units = IntUnits;
+                //Mcategory1.ShortName = u.ShortName;
+                //Mcategory1.KCategoryID = u.KCategoryID;
+                //Mcategory1.ActualAmount = u.ActualAmount;
+                //Mcategory1.KPartyName = u.KPartyName;
+                //Mcategory1.KPartyID = u.KPartyID;
+                //Mcategory1.Units = IntUnits;
+
+
+                    u = new TransactionResultApiModel
+                    {
+                        Posted_Date = Selected.Posted_Date,
+                        Month =Selected.Month,
+                        Description = TransactionDescription.EditedText ?? Selected.Description,
+                        TransAmount =Selected.TransAmount,
+                        ActualAmount =Selected.ActualAmount,
+                        ShortName = (Category.EditedKid == null) ? Category.OriginalName : (Category.EditedName ?? Category.OriginalName),
+                        KCategoryID = Category.EditedKid ?? Category.OriginalKid,
+                        KFinActualID =Selected.KFinActualID,
+                        KFinTranID =Selected.KFinTranID,
+                        ChangeType = "d",
+                        DateEffective = DateTime.Now,
+                        KHierarchyID =Selected.KHierarchyID,
+                        KClientID = Selected.KClientID,
+                        KPartyID = Party.EditedKid ?? Selected.KPartyID,
+                        KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName),
+                        IsTemplate = IsTemplate,
+                        FCatSrchID = Selected.FCatSrchID,
+                        Notes = TransactionNotes.EditedText,
+                        KAccountID =  Selected.KAccountID,
+                        KAccountName =  Selected.KAccountName,
+                        KProjectID = Selected.KProjectName,
+                        KAssetID =Selected.KAssetID,
+                        KAssetName =  Selected.KAssetName,
+                        KPersonID = Selected.KPersonID,
+                        KPersonName =Selected.KPersonName,
+                        Units = IntUnits,
+
+                    };
+                    Mtmp2.Add(u);
+                    Selected.Document = null;
+                    Mmatches = Mtmp.Where(x => x.KFinActualID == u.KFinActualID).OrderByDescending(x => x.DateEffective).ToList();
+                    Mcategory = Mmatches.FirstOrDefault();
+                    Mmatches1 = Mtmp1.Where(x => x.KFinActualID == u.KFinActualID).OrderByDescending(x => x.DateEffective).ToList();
+                    Mcategory1 = Mmatches1.FirstOrDefault();
+                    Mtmp1.Remove(Mcategory1);
+                    Mtmp.Remove(Mcategory);
+                }
+
+            }
+
+
+        /// <summary>
+        /// Check for prior usage of Category/Project/Asset  
+        /// </summary>
+        /// <param name="IntAmnt"></param>
+        /// <param name="OrgActual"></param>
+        /// <param name="IntUnits"></param>
+        public void ExistCatUsage(decimal IntAmnt, decimal OrgActual, int IntUnits)
+        {
+            {
+                Mcategory.ActualAmount = IntAmnt;
+                Mcategory.ShortName = (Category.EditedKid == null) ? Selected.ShortName: (Category.EditedName ?? Selected.ShortName);
+                Mcategory.KCategoryID = Category.EditedKid ?? Selected.KCategoryID;
+                Mcategory.KPartyID = Party.EditedKid ?? Selected.KPartyID;
+                Mcategory.KPartyName = (Party.EditedKid == null) ? Selected.KPartyName : (Party.EditedName ?? Selected.KPartyName);
+                Mcategory.KAccountID = Account.EditedKid ?? Selected.KAccountID;
+                Mcategory.KAccountName = (Account.EditedKid == null) ? Selected.KAccountName : (Account.EditedName ?? Selected.KAccountName);
+                Mcategory.KProjectID = Project.EditedKid ?? Selected.KProjectID;
+                Mcategory.KProjectName = (Project.EditedKid == null) ? Selected.KProjectName : (Project.EditedName ?? Selected.KProjectName);
+                Mcategory.KAssetID = Asset.EditedKid ?? Selected.KAssetID;
+                Mcategory.KAssetName = (Asset.EditedKid == null) ? Selected.KAssetName : (Asset.EditedName ?? Selected.KAssetName);
+                Mcategory.KPersonID = Person.EditedKid ?? Selected.KPersonID;
+                Mcategory.KPersonName = (Person.EditedKid == null) ? Selected.KPersonName : (Person.EditedName ?? Selected.KPersonName);
+                Mcategory.Units = IntUnits;
+                Mcategory.Notes = Mcategory.Notes + " " + TransactionNotes.EditedText;
+                Mcategory1.ActualAmount = Mcategory.ActualAmount;
+                Mcategory1.ShortName = Mcategory.ShortName;
+                Mcategory1.KCategoryID = Mcategory.KCategoryID;
+                Mcategory1.Units = Mcategory.Units;
+                Mcategory1.KPartyID = Mcategory.KPartyID;
+                Mcategory1.KPartyName = Mcategory.KPartyName;
+                Mcategory1.KAccountID = Mcategory.KAccountID;
+                Mcategory1.KAccountName = Mcategory.KAccountName;
+                Mcategory1.KPersonID = Mcategory.KPersonID;
+                Mcategory1.KPersonName = Mcategory.KPersonName;
+                Mcategory1.KAssetID = Mcategory.KAssetID;
+                Mcategory1.KAssetName = Mcategory.KAssetName;
+                Mcategory1.KProjectID = Mcategory.KProjectID;
+                Mcategory1.KProjectName = Mcategory.KProjectName;
+                Mcategory1.Notes = Mcategory.Notes;
+
+
+
+
+
+                //                            }
+
+                var u = new TransactionResultApiModel
+                {
+                    Posted_Date = Mcategory.Posted_Date,
+                    Month = Mcategory.Month,
+                    Description = Mcategory.Description,
+                    TransAmount = Mcategory.TransAmount,
+                    ActualAmount = Mcategory.ActualAmount,
+                    ShortName = Mcategory.ShortName,
+                    KCategoryID = Mcategory.KCategoryID,
+                    KFinActualID = Mcategory.KFinActualID,
+                    KFinTranID = Mcategory.KFinTranID,
+                    DateEffective = DateTime.Now,
+                    KHierarchyID = Mcategory.KHierarchyID,
+                    KClientID = Mcategory.KClientID,
+                    KPartyID = Mcategory.KPartyID,
+                    KPartyName = Mcategory.KPartyName,
+                    IsTemplate = Mcategory.IsTemplate,
+                    FCatSrchID = Mcategory.FCatSrchID,
+                    Notes = Mcategory.Notes,
+                    KAccountID = Mcategory.KAccountID,
+                    KAccountName = Mcategory.KAccountName,
+                    KProjectID = Mcategory.KProjectID,
+                    KProjectName = Mcategory.KProjectName,
+                    KAssetID = Mcategory.KAssetID,
+                    KAssetName = Mcategory.KAssetName,
+                    KPersonID = Mcategory.KPersonID,
+                    KPersonName = Mcategory.KPersonName,
+                    Units = Mcategory.Units,
+                    ChangeType = "c",
+                };
+                Mtmp2.Add(u);
+            }
+        }
+
+        //public void EditClassification()
+        public void BrowseImage()
+        {
+            //ViewModelApplication.CurrentPopupViewModel = ViewModelApplication.CurrentPopupViewModel;
+            //First check for any document holders not filled with a document
+
+            var exists = DocumentList.Where(x => x.Model.DocURL == "\\somepath\filename.jpg").ToList();
+            if (exists.Count > 0 && exists.FirstOrDefault().Model. DocURL == "\\somepath\filename.jpg")
+            {  
+                Document = exists.FirstOrDefault(); 
+            }
+            else
+            //...create a new document holder
+            {
+                Document = new DocDataViewModel();
+                DocumentList.Add(Document);
+            }
+
+            Document.Model.KDocID = Guid.NewGuid().ToString();
+            using (var openFileDialog = new OpenFileDialog())
+            {
+                 //openFileDialog.Filter = "PDF Files|*.pdf";
+                 openFileDialog.Filter = "Images (*.jpg,*.png)|*.jpg;*.png|All Files(*.*)|*.*";
+                 openFileDialog.Multiselect = false;
+                //openFileDialog.InitialDirectory = @"C:\Users\triek\OneDrive\Documents\Timstuff\Rheebok\Images\BrBed";
+                //openFileDialog.fil
+                if (openFileDialog.ShowDialog() == DialogResult.OK)
+                {
+                    //var filePath = openFileDialog.FileName;
+                    var filePath = openFileDialog.FileName;
+                    Document.Model.DocURL = filePath;
+                    var (created, owner) = FileMetadataExtractor.GetFileMetadata(filePath);
+                    Document.Model.DateCreated = created;
+                    Document.Model.DocCreator = owner;
+                    Document.Model.DocName = GetFileFolderName(Document.Model.DocURL);
+                    Document.Model.DocDescription = GetFileFolderName(Document.Model.DocURL);
+                    Selected.Document.Model.DocName = Selected.Document.Model.KDocID + GetFileExtension(Document.Model.DocDescription);
+                    var path = Path.GetTempPath();
+                    var fileName = path + Document.Model. DocName;
+                   Document.Model.DocURL = fileName;
+                    using (var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read))
+                    {
+                        using (var reader = new BinaryReader(stream))
+                        {
+                            Document.Model.DocImage = reader.ReadBytes((int)stream.Length);
+                        }
+                    }
+                    Document.Model.IsNew = true;
+                    Document.Model.FFintranID = Selected.KFinTranID;
+
+                }
+            }
+
+
+
+        }
+        /// <summary>
+        /// Open the selected document in the default application on the client machine
+        /// Document is temporarily converted from the bytestream into a physical file in the temp directory
+        /// </summary>
+        /// <param name="doccie"></param>
+        public void OpenDocument(DocDataViewModel doccie)
+        {
+            try
+            {
+
+                using (var openFileDialog = new OpenFileDialog())
+                {
+                    //Selected.Document.DocDescription = GetFileFolderName(Document.DocURL);
+                    //Selected.Document.DocName = Selected.Document.KDocID + GetFileExtension( Selected.Document.DocDescription);
+                    //Selected.Document.FFintranID = Selected.KFinTranID;
+                    //Document.IsNew = true;
+                    var path = Path.GetTempPath();
+                    var fileName = path + doccie.Model.DocName;
+                    doccie.Model.DocURL = fileName;
+                    using (var fs = new FileStream(fileName, FileMode.Create, FileAccess.Write))
+                    {
+                        fs.Write(doccie.Model.DocImage, 0, doccie.Model.DocImage.Length);
+                        //return true;
+                    }
+                    Process.Start(new ProcessStartInfo(doccie.Model.DocURL) { UseShellExecute = true });
+
+
+                }
+
+
+            }
+            catch (IOException ex) when (ex.HResult == unchecked((int)0x800704C8))
+            {
+                // The file is currently open and mapped by another process (e.g., photo viewer).
+                // Safely ignore or log a debug message without crashing the app.
+                System.Diagnostics.Debug.WriteLine($"Ignored user-mapped section lock for: {ex.Message}");
+            }
+        }
+
+        public void RemoveDocument(DocDataViewModel doccie)
+        {
+
+            {
+                //Selected.Document.DocDescription = GetFileFolderName(Document.DocURL);
+                //Selected.Document.DocName = Selected.Document.KDocID + GetFileExtension( Selected.Document.DocDescription);
+                //Selected.Document.FFintranID = Selected.KFinTranID;
+                //Document.IsNew = true;
+                doccie.IsRemove = true;
+
+            }
+        }
+
+            public static void DatabaseFilePut(string varFilePath)
+            {
+                byte[] file;
+                using (var stream = new FileStream(varFilePath, FileMode.Open, FileAccess.Read))
+                {
+                    using (var reader = new BinaryReader(stream))
+                    {
+                        file = reader.ReadBytes((int)stream.Length);
+                    }
+                }
+                //using (var varConnection = Locale.sqlConnectOneTime(Locale.sqlDataConnectionDetails))
+                //using (var sqlWrite = new SqlCommand("INSERT INTO Raporty (RaportPlik) Values(@File)", varConnection))
+                //{
+                //    sqlWrite.Parameters.Add("@File", SqlDbType.VarBinary, file.Length).Value = file;
+                //    sqlWrite.ExecuteNonQuery();
+                //}
+            }
+
+
+        #endregion
+
+        #region Helpers
+
+        /// <summary>
+        /// Extract the file extenstion from a full path
+        /// </summary>
+        /// <param name="path"></param>
+        /// <returns></returns>
+        public static string GetFileExtension(string path)
+        {
+            // C:\Something\a folder
+            // C:\Something\a file.png
+            // a file file.png
+
+            // If we have no opath, return empty
+            if (string.IsNullOrEmpty(path))
+                return string.Empty;
+
+
+
+            // Find the last backslash in the path
+            var lastIndex = path.LastIndexOf('.');
+
+            // If we dont find a backslash, return the path itself
+            if (lastIndex <= 0)
+                return path;
+
+            // Return the name after the last backslash
+            return path.Substring(lastIndex);
+        }
+
+
+        /// <summary>
+        /// Extract the file or folder name from a full path
+        /// </summary>
+        /// <param name="path"></param>
+        /// <returns></returns>
+        public static string GetFileFolderName(string path)
+        {
+            // C:\Something\a folder
+            // C:\Something\a file.png
+            // a file file.png
+
+            // If we have no opath, return empty
+            if (string.IsNullOrEmpty(path))
+                return string.Empty;
+
+            // Make all slashes back slashes
+            var normalizedPath = path.Replace('/', '\\');
+
+            // Find the last backslash in the path
+            var lastIndex = normalizedPath.LastIndexOf('\\');
+
+            // If we dont find a backslash, return the path itself
+            if (lastIndex <= 0)
+                return path;
+
+            // Return the name after the last backslash
+            return path.Substring(lastIndex + 1);
+        }
+
+        #endregion
+        /// <summary>
+        /// This function removes items from the target list included in the source
+        /// </summary>
+        /// <param name="source"></param>
+        /// <param name="target"></param>
+        public void Remove(List<TransactionViewModel> source, ObservableCollection<TransactionViewModel> target)
+
+        {
+            foreach (var item in source)
+                target.Remove(item);
+        }
+
+        /// <summary>
+        /// This method will make a clone of the source List of objects
+        /// </summary>
+        /// <param name="source"></param>
+        /// <param name="target"></param>
+        public void Clone(List<TransactionViewModel> source, ObservableCollection<TransactionViewModel> target)
+        {
+            foreach (var item in source)
+            {
+                var mTR = new TransactionViewModel
+                {
+                    Posted_Date = item.Posted_Date,
+                    Month = item.Month,
+                    Description = item.Description,
+                    TransAmount = item.TransAmount,
+                    ActualAmount = item.ActualAmount,
+                    ShortName = item.ShortName,
+                    KCategoryID = item.KCategoryID,
+                    KFinActualID = item.KFinActualID,
+                    KFinTranID = item.KFinTranID,
+                    KHierarchyID = item.KHierarchyID,
+                    DateEffective = item.DateEffective,
+                    KPartyID = item.KPartyID,
+                    KPartyName = item.KPartyName,
+                    FCatSrchID = item.FCatSrchID,
+                    IsTemplate = item.IsTemplate,
+                    Notes = item.Notes,
+                };
+                target.Add(mTR);
+            }
+
+        }
+        /// <summary>
+        /// Moves keyboard focus directly to the Add Classification button
+        /// </summary>
+        public void FocusAddClassification() // or FocusAddClassification depending on how you named it in the RelayCommand
+        {
+            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            {
+                // Find the active window or user control to locate the button, 
+                // or use FocusManager to direct focus to the element bound to this command.
+                if (System.Windows.Application.Current.MainWindow != null)
+                {
+                    // Search for the button by name in the active visual tree
+                    var window = System.Windows.Application.Current.MainWindow;
+                    var button = FindVisualChild<System.Windows.Controls.Button>(window, "AddClassificationButton");
+                    button?.Focus();
+                }
+            });
+        }
+
+        /// <summary>
+        /// Finds a visual child of type T, optionally matching the specified name.
+        /// </summary>
+        /// <typeparam name="T">The type of the visual child to find.</typeparam>
+        /// <param name="parent">The dependency object whose visual children are searched.</param>
+        /// <param name="childName">The name to match, or null or empty to find the first child of type T.</param>
+        /// <returns>The matching visual child, or null if no match is found.</returns>
+        private static T FindVisualChild<T>(DependencyObject parent, string childName) where T : DependencyObject
+        {
+            if (parent == null) return null;
+            T foundChild = null;
+            var childrenCount = System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent);
+
+            for (var i = 0; i < childrenCount; i++)
+            {
+                var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+
+                // Refactored using pattern matching (is not T) to resolve IDE0038
+                if (child is not T)
+                {
+                    foundChild = FindVisualChild<T>(child, childName);
+                    if (foundChild != null) break;
+                }
+                else if (!string.IsNullOrEmpty(childName))
+                {
+                    if (child is FrameworkElement fe && fe.Name == childName)
+                    {
+                        foundChild = (T)child;
+                        break;
+                    }
+                }
+                else
+                {
+                    foundChild = (T)child;
+                    break;
+                }
+            }
+            return foundChild;
+        }
+
+        /// <summary>
+        /// Moves IsSelected to the item at currentIndex + delta across items that implement ISelectable.
+        /// </summary>
+        public void SelectAdjacentItem(IList<ISelectable>? items, ISelectable? currentItem, int delta)
+        {
+            if (items == null || items.Count == 0 || currentItem == null)
+                return;
+
+            var currentIndex = items.IndexOf(currentItem);
+            if (currentIndex < 0)
+                return;
+
+            var nextIndex = currentIndex + delta;
+            if (nextIndex < 0 || nextIndex >= items.Count)
+                return;
+
+            for (var i = 0; i < items.Count; i++)
+            {
+                items[i].IsSelected = i == nextIndex;
+            }
+        }
+
+        /// <summary>
+        /// Generic overload for ordered item view models that expose a writable bool IsSelected property.
+        /// </summary>
+        public void SelectAdjacentItem<TItem>(IList<TItem>? items, TItem? currentItem, int delta)
+            where TItem : class
+        {
+            if (items == null || items.Count == 0 || currentItem == null)
+                return;
+
+            var currentIndex = items.IndexOf(currentItem);
+            if (currentIndex < 0)
+                return;
+
+            var nextIndex = currentIndex + delta;
+            if (nextIndex < 0 || nextIndex >= items.Count)
+                return;
+
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (item == null)
+                    continue;
+
+                var prop = item.GetType().GetProperty(nameof(ISelectable.IsSelected));
+                if (prop != null && prop.CanWrite && prop.PropertyType == typeof(bool))
+                {
+                    prop.SetValue(item, i == nextIndex);
+                }
+            }
+        }
+
+        //public event PropertyChangedEventHandler? PropertyChanged;
+
+        //protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+        //{
+        //    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        //}
+
+    }
+
+
+    
+}

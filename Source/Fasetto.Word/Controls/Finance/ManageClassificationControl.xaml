@@ -1,0 +1,285 @@
+﻿<UserControl x:Class="Fasetto.Word.ManageClassificationControl"
+            x:Name="RootManageClassificationControl" 
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:Fasetto.Word" 
+             xmlns:sys="clr-namespace:System;assembly=mscorlib" 
+             xmlns:core="clr-namespace:Fasetto.Word.Core;assembly=Fasetto.Word.Core"
+             xmlns:i="http://schemas.microsoft.com/xaml/behaviors"                
+             mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <sys:String x:Key="colName">dynamic string...</sys:String>
+        <Style x:Key="ColumnHeaderStyle" TargetType="{x:Type DataGridColumnHeader}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridColumnHeader">
+                        <Label Foreground="{StaticResource ForegroundVeryDarkBrush}" FontWeight="UltraBold" Background="{StaticResource WordLightBlueBrush}" FontFamily="Lato Heavy" FontSize="20" Content="{TemplateBinding Content}"
+                               HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalAlignment="Center" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <local:ContextualEventArgsConverter x:Key="ContextualEventArgsConverter" />
+    </UserControl.Resources>
+
+    <Border Background="{DynamicResource BackgroundLightBrush}" Padding="15" PreviewKeyDown="ScrollViewer_PreviewKeyDown">
+        <ScrollViewer x:Name="scrollViewer" Focusable="True" CanContentScroll="True" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="0,5">
+            <Grid Keyboard.PreviewKeyDown="TreeView_KeyBoard">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Settings Title -->
+                <Grid Height="30" Margin="0 0 0 20">
+                    <Button Style="{StaticResource IconGrowButton}"
+                            Height="50"
+                            Content="{StaticResource FontAwesomeArrowLeftIcon}"
+                            FontFamily="{StaticResource FontAwesome}"
+                            Foreground="{StaticResource WordOrangeBrush}"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Command="{Binding CloseCommand}"/>
+
+                    <TextBlock FontSize="{StaticResource FontSizeLarge}"
+                               Foreground="{StaticResource ForegroundVeryDarkBrush}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center" Margin="0,0,281,0">
+                        <Run FontFamily="{StaticResource FontAwesome}"
+                             Text="{StaticResource FontAwesomeCogIcon}"
+                             Foreground="{StaticResource WordOrangeBrush}" />
+                        <Run Text="{Binding HeadingText}" 
+                             FontFamily="{StaticResource LatoRegular}" 
+                             FontWeight="Bold"/>
+                    </TextBlock>
+                </Grid>
+
+                <!-- Main Content -->
+                <Grid Grid.Row="1" Width="800" VerticalAlignment="Top">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="260" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Profile Picture -->
+                    <Grid Margin="0 0 30 0" VerticalAlignment="Top" Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}}">
+                        <Border CornerRadius="8" Name="Mask" Background="White"/>
+                        <Grid>
+                            <Grid.OpacityMask>
+                                <VisualBrush Visual="{Binding ElementName=Mask}" />
+                            </Grid.OpacityMask>
+                            <Image Source="/Images/Logo/KaizenPNG.PNG" Stretch="UniformToFill" />
+                        </Grid>
+                    </Grid>
+
+                    <!-- Profile details and DataGrid inside a proper container layout -->
+                    <StackPanel x:Name="EntryFormPanel"
+                                Grid.Column="1"
+                                local:TextEntryWidthMatcherProperty.Value="True"
+                                KeyboardNavigation.TabNavigation="Local">
+
+
+                        
+                        <!-- Date row with mouseover and keyboard (IsDateHighlighted) label highlighting -->
+                        <Border x:Name="DateRowBorder"
+                                Padding="4,2"
+                                BorderBrush="{StaticResource ForegroundDarkBrush}"
+                                CornerRadius="3">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding DataContext.IsDateSelected, ElementName=RootManageClassificationControl}" Value="True">
+                                            <Setter Property="Background" Value="Transparent" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+
+                                <TextBlock x:Name="TransactionDateLabel"
+                                       Grid.Column="0"
+                                       Text="Transaction Date"
+                                       Background="Transparent"
+                                      
+                                       IsHitTestVisible="True"
+                                       Margin="15 0"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       FontSize="14">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="FontFamily" Value="{StaticResource LatoRegular}" />
+                                            <Setter Property="Foreground" Value="{StaticResource ForegroundVeryDarkBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsDateSelected}" Value="True">
+                                                    <Setter Property="FontFamily" Value="{StaticResource LatoBold}" />
+                                                    <Setter Property="Foreground" Value="{StaticResource WordDarkBlueBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <TextBlock Grid.Column="1"
+                                   VerticalAlignment="Center"
+                                   Foreground="Lime"
+                                   Text="{Binding DataContext.IsDateSelected, ElementName=RootManageClassificationControl}" />
+                                
+                                <DatePicker x:Name="dateTransaction"
+                                            Grid.Column="1"
+                                            SelectedDate="{Binding TransactionDate}"
+                                            VerticalAlignment="Center">
+                                        <DatePicker.Style>
+                                            <Style TargetType="DatePicker">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DataContext.IsDateSelected, ElementName=RootManageClassificationControl}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="#5B9BD5" />
+                                                        <Setter Property="BorderThickness" Value="1.5" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </DatePicker.Style>
+                                    </DatePicker>
+                            </Grid>
+                        </Border>
+
+                        <local:TextEntryControl x:Name="txtNotes" DataContext="{Binding TransactionNotes}" IsSelected="{Binding IsSelected}" FontWeight="ExtraBlack" />
+                        <local:TextEntryControl x:Name="txtAllocation" DataContext="{Binding Allocation}" IsSelected="{Binding IsSelected}" FontWeight="ExtraBlack" />
+                        <local:HierarchyItemSelectionControl x:Name="selCategory" DataContext="{Binding Category}" IsSelected="{Binding IsSelected}" FontWeight="ExtraBlack" />
+                        <local:TextEntryControl x:Name="txtUnits" DataContext="{Binding Units}" IsSelected="{Binding IsSelected}" FontWeight="ExtraBlack" />
+                        <local:HierarchyItemSelectionControl x:Name="selRelatedAccount" DataContext="{Binding RelatedAccount}" IsSelected="{Binding IsSelected}" FontWeight="ExtraBlack" />
+                        <local:HierarchyItemSelectionControl x:Name="selAsset" DataContext="{Binding Asset}" IsSelected="{Binding IsSelected}" FontWeight="ExtraBlack" />
+                        <local:HierarchyItemSelectionControl x:Name="selProject" DataContext="{Binding Project}" IsSelected="{Binding IsSelected}" FontWeight="ExtraBlack" />
+                        <local:HierarchyItemSelectionControl x:Name="selPerson" DataContext="{Binding Person}" IsSelected="{Binding IsSelected}" FontWeight="ExtraBlack" />
+
+                        <!-- DataGrid bound to DocumentList -->
+                        <DataGrid x:Name="Transaction"
+                                  ItemsSource="{Binding DocumentList}"
+                                  MaxHeight="600"
+                                  MaxWidth="520"
+                                  Height="300"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                  VirtualizingPanel.IsVirtualizing="True"
+                                  VirtualizingPanel.ScrollUnit="Pixel"
+                                  HeadersVisibility="All"
+                                  GridLinesVisibility="None"
+                                  AutoGenerateColumns="False"
+                                  AlternationCount="2"
+                                  SelectionMode="Single"
+                                  SelectionUnit="Cell"
+                                  VerticalAlignment="Center"
+                                  HorizontalAlignment="Left"
+                                  CanUserAddRows="False"
+                                  CanUserSortColumns="True"
+                                  CanUserResizeColumns="True"
+                                  CanUserResizeRows="True"
+                                  AllowDrop="True"
+                                  Margin="0,15,0,15">
+
+                            <DataGrid.ColumnHeaderStyle>
+                                <Style TargetType="{x:Type DataGridColumnHeader}">
+                                    <Setter Property="FontWeight" Value="ExtraBold" />
+                                    <Setter Property="HorizontalAlignment" Value="Center" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                </Style>
+                            </DataGrid.ColumnHeaderStyle>
+
+                            <DataGrid.Resources>
+                                <Style TargetType="DataGridRow">
+                                    <EventSetter Event="MouseDoubleClick" Handler="DataGridRow_MouseDoubleClick"/>
+                                    <EventSetter Event="PreviewKeyDown" Handler="DataGridRow_KeyDown"/>
+                                    <EventSetter Event="PreviewMouseRightButtonDown" Handler="DataGridRow_MouseRightClick"/>
+                                    <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                    <Setter Property="Background" Value="AliceBlue"/>
+
+                                    <Style.Triggers>
+                                        <Trigger Property="AlternationIndex" Value="1">
+                                            <Setter Property="Background" Value="{StaticResource WordOrangeBrush}"/>
+                                            <Setter Property="Foreground" Value="DarkGray"/>
+                                        </Trigger>
+                                        <DataTrigger Binding="{Binding ShortName}" Value="">
+                                            <Setter Property="Background" Value="Crimson"/>
+                                            <Setter Property="Foreground" Value="Beige"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding KPartyName}" Value="">
+                                            <Setter Property="Background" Value="Crimson"/>
+                                            <Setter Property="Foreground" Value="Beige"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsRemove}" Value="true">
+                                            <Setter Property="Background" Value="{StaticResource WordOrangeBrush}"/>
+                                            <Setter Property="Foreground" Value="DarkCyan"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.Resources>
+
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="Document Description" HeaderStyle="{StaticResource ColumnHeaderStyle}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Margin="5" TextWrapping="Wrap" Width="200" Text="{Binding Path=Model.DocDescription}" FontSize="12" FontWeight="Normal" FontFamily="Lato Heavy" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTemplateColumn.CellEditingTemplate>
+                                        <DataTemplate>
+                                            <TextBox Margin="5" Width="200" 
+                                                     Text="{Binding Path=Model.DocDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
+                                                     FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                                     Loaded="TextBox_Loaded"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellEditingTemplate>
+                                </DataGridTemplateColumn>
+
+                                <DataGridTemplateColumn Header="Linked Document" HeaderStyle="{StaticResource ColumnHeaderStyle}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Image Source="{Binding Model.DocImage}" MaxWidth="100" MaxHeight="130"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+
+                                <DataGridTemplateColumn Header="Linked Party" HeaderStyle="{StaticResource ColumnHeaderStyle}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Margin="5" TextWrapping="Wrap" Width="200" Text="{Binding Path=Model.KPartyName}" FontSize="12" FontWeight="Normal" FontFamily="Arial" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+
+
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- Action Buttons StackPanel -->
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="AddClassificationButton"
+                                    Content="{Binding AddClassificationButtonText}"
+                                    Command="{Binding AddClassificationCommand}"
+                                    FontSize="{StaticResource FontSizeRegular}"
+                                    Visibility="{Binding AddClassificationButtonText, ConverterParameter=True, Converter={local:TextToVisiblityConverter}}" 
+                                    Margin="0,10,10,10" d:IsHidden="True"/>
+
+                            <Button Content="{Binding AlterTemplateButtonText}"
+                                    Command="{Binding AlterTemplateCommand}"
+                                    FontSize="{StaticResource FontSizeRegular}"
+                                    Visibility="{Binding AlterTemplateButtonText, ConverterParameter=True, Converter={local:TextToVisiblityConverter}}" 
+                                    Margin="0,10,0,10" d:IsHidden="True"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </ScrollViewer>
+    </Border>
+</UserControl>
